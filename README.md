@@ -1,32 +1,35 @@
 # Tool Storage
 
-Minimálna PWA pre iPhone a počítač: responzívna ukážka s počítadlom, ikona na plochu, režim bez internetu po prvom načítaní a oznámenie o novej verzii.
+Minimálna PWA pre iPhone a počítač. Stránka zobrazuje iba **Hello world**; zachované sú ikony, pridanie na plochu, režim bez internetu po prvom načítaní a automatické aktualizácie.
 
-Koreň projektu: `C:\Work\PWA\Tool_Storage`  
-Súkromný repozitár: <https://github.com/JozefLisy/Tool_Storage>
+Koreň projektu: `C:\Work\PWA\Tool_Storage`
+
+Verejný repozitár: [JozefLisy/Tool_Storage](https://github.com/JozefLisy/Tool_Storage)
+
+GitHub Pages: [Tool Storage](https://jozeflisy.github.io/Tool_Storage/)
 
 ## Vývoj vo VS Code
 
-Node.js a npm sú už nainštalované. Projekt používa Vite 8.4.1 a vite-plugin-pwa 2.0.0. Ďalšie rozšírenie VS Code nie je nevyhnutné.
+Projekt používa Node.js 26, Vite 8.4.1 a vite-plugin-pwa 2.0.0. V PowerShelli používaj `npm.cmd`, pretože systém blokuje `npm.ps1`.
 
 ```powershell
 Set-Location C:\Work\PWA\Tool_Storage
 code .
-npm.cmd install
+npm.cmd ci
 npm.cmd run dev
 ```
 
-Otvor adresu vypísanú Vite, zvyčajne `http://localhost:5173/Tool_Storage/`. Server zastavíš cez Ctrl+C. V PowerShelli používaj `npm.cmd`, pretože systém blokuje `npm.ps1`.
+`npm.cmd ci` potrebuješ pri príprave prostredia alebo zmene závislostí, nie pri každom spustení. Otvor adresu vypísanú Vite, zvyčajne `http://localhost:5173/Tool_Storage/`. Server zastavíš cez Ctrl+C.
 
 | Súbor | Úloha |
 | --- | --- |
-| `index.html` | Štruktúra stránky a metadáta pre iPhone. |
-| `src/main.js` | Ovládanie ukážky, stav aplikácie a registrácia režimu bez internetu. |
-| `src/style.css` | Vzhľad a rozloženie pre mobil aj PC. |
-| `vite.config.js` | Cesta webu, manifest, ikony a konfigurácia režimu bez internetu. |
+| `index.html` | Text Hello world a metadáta pre iPhone. |
+| `src/main.js` | Registrácia PWA pri produkčnom zostavení. |
+| `src/style.css` | Vycentrovanie textu a bezpečné okraje iPhonu. |
+| `vite.config.js` | Cesta webu, manifest, ikony a režim bez internetu; `registerType: 'autoUpdate'`. |
 | `public/` | Ikony kopírované do výslednej aplikácie. |
 | `scripts/generate-icons.mjs` | Zdroj ikon; po úprave spusti `npm.cmd run icons`. |
-| `.github/workflows/deploy.yml` | Zostavenie a publikovanie GitHub Pages po tvojom manuálnom odoslaní. |
+| `.github/workflows/deploy.yml` | Zostavenie a publikovanie vetvy `main`. |
 | `package-lock.json` | Presné verzie celého stromu závislostí. |
 
 Vo VS Code sú pripravené úlohy **Terminal → Run Task**. Skratka Ctrl+Shift+B vykoná zostavenie.
@@ -38,43 +41,29 @@ npm.cmd run build
 npm.cmd run preview
 ```
 
-Otvor vypísanú adresu, zvyčajne `http://localhost:4173/Tool_Storage/`. Počkaj na stav **Bez internetu: Pripravené**. Potom v nástrojoch pre vývojárov prehliadača vypni sieť a obnov stránku. Ovládanie aj načítanie aplikácie majú zostať funkčné. Počítadlo je zámerne iba v pamäti a pri obnovení sa vynuluje.
+Otvor vypísanú adresu, zvyčajne `http://localhost:4173/Tool_Storage/`. Po prvom načítaní nechaj aplikáciu chvíľu pripojenú. V nástrojoch pre vývojárov over aktiváciu obsluhy režimu bez internetu, potom vypni sieť a obnov stránku: text má zostať dostupný. Stránka nezobrazuje stavové panely ani tlačidlá.
 
-Pri `npm.cmd run dev` je registrácia režimu bez internetu vypnutá, aby sa neukladali rozpracované súbory. Náhľad `preview` zobrazuje posledný obsah `dist/`; po zmene treba znovu vykonať `build`.
+Pri `npm.cmd run dev` je registrácia režimu bez internetu vypnutá. Náhľad zobrazuje posledný obsah `dist/`; po zmene zdrojov znovu vykonaj zostavenie. Nová verzia sa po nainštalovaní aktivuje automaticky a môže obnoviť otvorenú stránku. Aplikácia neobsahuje používateľské dáta ani rozpracované formuláre.
 
-## GitHub
+## GitHub Pages a iPhone
 
-Repozitár bol naklonovaný do koreňa projektu. `origin` ukazuje na GitHub a lokálne `credential.username` vyberá účet `JozefLisy`. GitLab je samostatná služba.
+GitHub Pages sú nastavené na GitHub Actions. Úloha **Deploy Tool Storage to GitHub Pages** sa spúšťa po odoslaní do `main` alebo ručne cez Actions. Zmena iba na lokálnej vetve `devel` sa sama nepublikuje. Asistent nikdy nespúšťa `git push`; odoslanie vykonáva výlučne používateľ.
 
-```powershell
-git status --short --branch
-git remote -v
-git diff
-```
+1. Po publikovaní otvor [aplikáciu](https://jozeflisy.github.io/Tool_Storage/) v Safari na iPhone.
+2. V ponuke zdieľania zvoľ **Pridať na plochu** a potvrď pridanie.
+3. Spusti ju z ikony a nechaj prvé načítanie dokončiť s pripojením.
+4. Vypni Wi-Fi aj mobilné dáta, aplikáciu zavri a znova otvor z ikony. Má sa zobraziť Hello world.
 
-Pred prvou revíziou over `git config user.name` a `git config user.email`; pri potrebe nastav hodnoty iba v tomto projekte cez `git config --local`. Potom vyber súbory, skontroluj pripravené zmeny a vytvor revíziu.
+Zachovaj zhodnú cestu `/Tool_Storage/` vo Vite aj manifeste. Na iPhone použi HTTPS; `localhost` na telefóne označuje samotný telefón.
 
-**Odoslanie na GitHub vykonávaš výlučne ty.** Asistent nesmie spustiť `git push`. Kým repozitár nemá prvú revíziu, označenie `origin/main [gone]` vo výpise prázdneho klonu neznamená chybnú adresu.
+## Dokumentácia a záznam overení
 
-## Publikovanie a iPhone
+Lokálna projektová pamäť je `PROJECT_MEMORY.md`; pokyny na jej načítanie sú v `AGENTS.md`. Tieto súbory sú mimo sledovaných súborov repozitára. Obsidian poznámky a mapa sú v `C:\Work\CodexData\Obsidian\Vyvoj-PWA`.
 
-1. Pre súkromný repozitár najprv over, že tvoj plán GitHub podporuje Pages. GitHub Free podporuje Pages z verejných repozitárov; zo súkromných sú dostupné s plánmi Pro, Team alebo Enterprise. Viditeľnosť tohto repozitára sa nemení. [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)
-2. V repozitári otvor **Settings → Pages → Source → GitHub Actions**. Po vlastnom odoslaní vetvy `main` skontroluj priebeh v **Actions**.
-3. Použi úspešne publikovanú HTTPS adresu z nastavení Pages. Očakávaná cesta je `https://jozeflisy.github.io/Tool_Storage/`; samotná existencia repozitára túto stránku ešte nespustí. Veľkosť písmen v `/Tool_Storage/` zachovaj. [Vite a GitHub Pages](https://vite.dev/guide/static-deploy.html)
-4. Otvor adresu v Safari na iPhone. V ponuke zdieľania zvoľ **Pridať na plochu**, ak je zobrazená možnosť **Otvoriť ako webovú apku**, ponechaj ju zapnutú, a potvrď pridanie. [Postup pre iPhone](https://support.apple.com/en-ie/guide/iphone/iphea86e5236/ios)
-5. Spusti aplikáciu z plochy, počkaj na pripravenosť režimu bez internetu a over ju aj po vypnutí siete. Po publikovaní ďalšej verzie over ponuku aktualizácie a jej načítanie.
+Pôvodná verzia s počítadlom bola 2026-12-02 publikovaná a overená na PC vrátane načítania bez servera. Zjednodušenie na Hello world je samostatná lokálna zmena; výsledky pôvodného rozhrania nie sú automaticky testom tejto verzie. Skúška na fyzickom iPhone a aktualizácia medzi dvomi publikovanými verziami zatiaľ nemajú zaznamenaný výsledok.
 
-HTTP adresa PC v lokálnej sieti nestačí na plnohodnotné overenie PWA na iPhone; použi HTTPS. Lokálny `localhost` na PC má pre vývoj výnimku. Obsah publikovaného webu môže byť verejný aj pri súkromnom zdrojovom repozitári.
+Posledný audit z 2026-12-02 uvádzal 4 stredne závažné nálezy v zostavovacom reťazci `vite-plugin-pwa → workbox-build → glob/minimatch`. Vynútená zmena hlavnej verzie doplnku nebola použitá. Pri aktualizácii závislostí nálezy znovu over; nejde o výsledok nového auditu.
 
-## Dokumentácia
+## Overenie Hello world — 2026-12-02
 
-Priebežné poznámky a myšlienková mapa sú v `C:\Work\CodexData\Obsidian\Vyvoj-PWA`. Začni poznámkou `Vyvoj PWA.md` alebo mapou `Vyvoj PWA.canvas`.
-
-Publikovanie, skutočný iPhone a aktualizáciu medzi dvomi publikovanými verziami treba ešte overiť. Poznámkovník, databáza a synchronizácia nie sú súčasťou tejto úvodnej ukážky.
-
-## Overenie 2026-12-02
-
-- Zostavenie prešlo; manifest, cesty a PNG ikony majú očakávané hodnoty.
-- V lokálnom prehliadači prešlo pridanie aj vynulovanie počítadla, načítanie po vypnutí HTTP servera a následné ovládanie. Pri pripojenom serveri konzola nehlásila chyby ani upozornenia.
-- Pri šírke 390 px nebol vodorovný presah stránky. Test v prehliadači PC nenahrádza skúšku v Safari na skutočnom iPhone.
-- `npm audit` hlásil 4 stredne závažné nálezy v zostavovacom reťazci `vite-plugin-pwa → workbox-build → glob/minimatch`. Týkajú sa vývojových závislostí, nie priamych balíkov načítaných v prehliadači. Automatický návrh opravy znižoval hlavnú verziu PWA doplnku; `npm audit fix --force` nebol použitý. Pri aktualizácii nástrojov ich znovu skontroluj.
+Produkčné zostavenie cez npm.cmd run build úspešne prešlo po zjednodušení rozhrania. Vygeneroval sa manifest a obsluha režimu bez internetu. Táto zmena zostáva lokálna na vetve devel; nebola publikovaná asistentom ani testovaná na fyzickom iPhone.
