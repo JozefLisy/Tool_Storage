@@ -1,0 +1,17 @@
+{
+  "name": "tool-storage",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "icons": "node scripts/generate-icons.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "engines": { "node": "^22.12.0 || >=24.0.0" },
+  "devDependencies": {
+    "vite": "8.4.1",
+    "vite-plugin-pwa": "2.0.0"
+  }
+}

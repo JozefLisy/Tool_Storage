@@ -1,0 +1,31 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "PWA: vývoj",
+      "type": "process",
+      "command": "npm",
+      "windows": { "command": "npm.cmd" },
+      "args": ["run", "dev"],
+      "problemMatcher": []
+    },
+    {
+      "label": "PWA: zostavenie",
+      "type": "process",
+      "command": "npm",
+      "windows": { "command": "npm.cmd" },
+      "args": ["run", "build"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "PWA: náhľad PWA",
+      "type": "process",
+      "command": "npm",
+      "windows": { "command": "npm.cmd" },
+      "args": ["run", "preview"],
+      "dependsOn": "PWA: zostavenie",
+      "problemMatcher": []
+    }
+  ]
+}

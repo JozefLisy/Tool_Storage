@@ -1,0 +1,67 @@
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: #172d32;
+  background: #f4f7f8;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --muted: #52686d;
+  --line: #dce5e7;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 280px; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button { font: inherit; cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: .48; cursor: default; }
+button:focus-visible, a:focus-visible { outline: 3px solid #0b817a; outline-offset: 5px; }
+[hidden] { display: none !important; }
+.shell { max-width: 1080px; margin: auto; padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0 28px; border-bottom: 1px solid var(--line); }
+.brand { color: inherit; text-decoration: none; display: flex; align-items: center; gap: 12px; font-size: 19px; font-weight: 700; letter-spacing: -.5px; }
+.brand img { border-radius: 12px; }
+.version { font-size: 14px; color: var(--muted); white-space: nowrap; }
+.intro { padding: 62px 0 38px; max-width: 720px; }
+.eyebrow, .tag { font-size: 14px; font-weight: 700; letter-spacing: .12em; }
+.eyebrow { color: #23776c; margin: 0 0 20px; }
+h1 { margin: 0; font-size: clamp(36px, 5.2vw, 58px); line-height: 1.1; font-weight: 700; letter-spacing: -.045em; }
+h1 span { color: #23776c; }
+.lead { font-size: 18px; line-height: 1.65; color: var(--muted); max-width: 580px; margin: 22px 0 0; }
+.workspace { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; }
+.card { background: white; border: 1px solid var(--line); border-radius: 22px; padding: 30px; }
+.card-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+.tag { color: #23776c; font-size: 14px; }
+.demo-mark { width: 36px; height: 36px; border-radius: 10px; background: #e0f3ed; color: #23776c; display: grid; place-items: center; font-size: 26px; }
+h2 { font-size: 22px; line-height: 1.3; letter-spacing: -.5px; margin: 0 0 12px; }
+p { font-size: 16px; line-height: 1.6; margin: 0; }
+.demo > p { color: var(--muted); }
+.count { display: block; margin: 20px 0 24px; font-size: clamp(72px, 12vw, 100px); font-weight: 650; line-height: 1; letter-spacing: -.06em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.controls { display: flex; gap: 12px; flex-wrap: wrap; }
+.primary, .secondary { min-height: 48px; border-radius: 12px; padding: 12px 20px; font-weight: 600; }
+.primary { border: 1px solid #172d32; background: #172d32; color: white; }
+.secondary { background: white; color: #172d32; border: 1px solid #cbd9dc; }
+@media (hover: hover) { .primary:hover:not(:disabled) { background: #285056; } .secondary:hover:not(:disabled) { background: #edf4f5; } }
+.hint { font-size: 14px; line-height: 1.55; color: var(--muted); }
+.demo .hint { margin-top: 20px; }
+.side { display: flex; flex-direction: column; gap: 20px; }
+.status-card h2 { font-size: 19px; }
+.status-list { margin: 22px 0 18px; }
+.status-list div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid #edf1f2; padding: 11px 0; font-size: 14px; }
+.status-list dt { color: var(--muted); }
+.status-list dd { margin: 0; font-weight: 600; text-align: right; }
+.install-card { padding: 26px 30px; background: #dff0eb; border-radius: 22px; }
+.install-card h2 { font-size: 20px; }
+.install-card p { color: #2e5552; }
+.update-banner { margin-top: 24px; display: flex; align-items: center; justify-content: space-between; gap: 20px; background: #dff0eb; border: 1px solid #b5d8ce; padding: 20px; border-radius: 16px; }
+footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 42px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+@media (max-width: 680px) {
+  .shell { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+  .intro { padding: 38px 0 28px; }
+  .workspace { grid-template-columns: 1fr; gap: 20px; }
+  .card { padding: 24px; }
+  .install-card { padding: 24px; }
+  .update-banner { align-items: stretch; flex-direction: column; }
+  .update-banner button { width: 100%; }
+  footer { margin-top: 30px; }
+}
+@media (max-width: 350px) { .version { display: none; } .controls button { width: 100%; } }

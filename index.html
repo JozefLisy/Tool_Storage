@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="sk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#172d32" />
+    <meta name="description" content="Tool Storage — osobný priestor pre tvoje nástroje." />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Tool Storage" />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%apple-touch-icon.png" />
+    <title>Tool Storage</title>
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <a class="brand" href="%BASE_URL%" aria-label="Tool Storage — úvod">
+          <img src="%BASE_URL%favicon.svg" width="40" height="40" alt="" />
+          <span>Tool Storage</span>
+        </a>
+        <span class="version">Verzia 0.1</span>
+      </header>
+
+      <main>
+        <section class="intro" aria-labelledby="page-title">
+          <p class="eyebrow">TVÔJ OSOBNÝ PRIESTOR</p>
+          <h1 id="page-title">Všetko potrebné.<br /><span>Na jednom mieste.</span></h1>
+          <p class="lead">Začiatok tvojej vlastnej aplikácie. Otvor ju v prehliadači alebo si ju pridaj na plochu iPhonu.</p>
+        </section>
+
+        <div class="workspace">
+          <section class="demo card" aria-labelledby="demo-title">
+            <div class="card-heading"><span class="tag">PRVÝ NÁSTROJ</span><span class="demo-mark" aria-hidden="true">+</span></div>
+            <h2 id="demo-title">Skús to jedným kliknutím.</h2>
+            <p>Malé počítadlo na overenie ovládania — aj bez internetu, keď je aplikácia pripravená.</p>
+            <output id="count" class="count" aria-label="Počet kliknutí" aria-live="polite">0</output>
+            <div class="controls">
+              <button id="increment" class="primary" type="button">Pridať +1</button>
+              <button id="reset" class="secondary" type="button" disabled>Vynulovať</button>
+            </div>
+            <p class="hint">Po obnovení stránky sa počítadlo vynuluje.</p>
+          </section>
+
+          <aside class="side">
+            <section class="card status-card" aria-labelledby="status-title">
+              <h2 id="status-title">Stav aplikácie</h2>
+              <dl class="status-list">
+                <div><dt>Pripojenie</dt><dd id="connection">Overuje sa…</dd></div>
+                <div><dt>Spustenie</dt><dd id="display-mode">V prehliadači</dd></div>
+                <div><dt>Bez internetu</dt><dd id="offline-status" aria-live="polite">Pripravuje sa…</dd></div>
+              </dl>
+              <p id="status-note" class="hint">Pri prvom otvorení nechaj aplikáciu chvíľu pripojenú.</p>
+            </section>
+
+            <section id="install-guide" class="install-card" aria-labelledby="install-title">
+              <h2 id="install-title">Maj ju poruke.</h2>
+              <p>Na iPhone otvor túto stránku v Safari. V ponuke zdieľania zvoľ <strong>Pridať na plochu</strong> a potvrď pridanie.</p>
+            </section>
+          </aside>
+        </div>
+
+        <section id="update-banner" class="update-banner" aria-label="Aktualizácia aplikácie" aria-live="polite" hidden>
+          <p id="update-message">Je pripravená nová verzia aplikácie.</p>
+          <button id="update" class="primary" type="button">Načítať novú verziu</button>
+        </section>
+        <noscript>Na ovládanie aplikácie je potrebný zapnutý JavaScript.</noscript>
+      </main>
+
+      <footer>Tool Storage <span>Malý začiatok. Priestor pre ďalšie nápady.</span></footer>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
