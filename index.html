@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#172d32" />
-    <meta name="description" content="Tool Storage — Hello world PWA." />
+    <meta name="description" content="Tool Storage — PWA s ponukami pridávania a vyhľadávania." />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Tool Storage" />
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
@@ -15,6 +15,46 @@
     <main>
       <h1>Hello world</h1>
     </main>
+
+    <div class="floating-control floating-control--left">
+      <button class="floating-trigger" id="add-toggle" type="button" aria-label="Pridať" aria-haspopup="dialog" aria-expanded="false" aria-controls="add-panel">
+        <svg class="floating-icon floating-icon--plus" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </button>
+      <section class="floating-panel" id="add-panel" role="dialog" aria-modal="false" aria-labelledby="add-heading" hidden>
+        <header class="floating-panel__header">
+          <h2 id="add-heading">Pridať</h2>
+          <button class="floating-panel__close" type="button" data-close-panel aria-label="Zavrieť ponuku pridania">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          </button>
+        </header>
+        <div class="floating-panel__options" id="add-options">
+          <p class="floating-panel__empty">Zatiaľ žiadne možnosti pridania.</p>
+        </div>
+      </section>
+    </div>
+
+    <div class="floating-control floating-control--right">
+      <button class="floating-trigger" id="search-toggle" type="button" aria-label="Vyhľadávať" aria-haspopup="dialog" aria-expanded="false" aria-controls="search-panel">
+        <svg class="floating-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="10.5" cy="10.5" r="6.5" />
+          <path d="m15.5 15.5 5 5" />
+        </svg>
+      </button>
+      <section class="floating-panel" id="search-panel" role="dialog" aria-modal="false" aria-labelledby="search-heading" hidden>
+        <header class="floating-panel__header">
+          <h2 id="search-heading">Vyhľadávanie</h2>
+          <button class="floating-panel__close" type="button" data-close-panel aria-label="Zavrieť vyhľadávanie">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          </button>
+        </header>
+        <div class="floating-panel__options" id="search-options">
+          <p class="floating-panel__empty">Zatiaľ žiadne možnosti vyhľadávania.</p>
+        </div>
+      </section>
+    </div>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
