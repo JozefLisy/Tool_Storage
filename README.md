@@ -1,79 +1,101 @@
 # Tool Storage
 
-Minimálna PWA pre iPhone a počítač. Stránka zobrazuje **Hello world** a dve rozbaľovacie bublinky: **+** vľavo dole a **lupu** vpravo dole. Ponuky sú zatiaľ pripravené bez konkrétnych akcií. Zachované sú ikony, pridanie na plochu, režim bez internetu po prvom načítaní a automatické aktualizácie.
+Prototyp PWA na vizualizáciu areálu a evidenciu náradia. Na mriežke vytvoríš a pomenuješ obdĺžnikové alebo štvorcové haly; otvorená hala obsahuje upraviteľný zoznam s tromi stĺpcami: **Názov SK**, **Názov DE**, **Poznámky**.
 
-Koreň projektu: `C:\Work\PWA\Tool_Storage`
+Koreň projektu: `C:\Work\PWA\Tool_Storage` · Repozitár: [JozefLisy/Tool_Storage](https://github.com/JozefLisy/Tool_Storage) · [Publikovaná aplikácia](https://jozeflisy.github.io/Tool_Storage/).
 
-Verejný repozitár: [JozefLisy/Tool_Storage](https://github.com/JozefLisy/Tool_Storage)
+Lokálna vetva `devel` sa automaticky nepublikuje. Aktuálny prototyp si pozri cez vývojový server; verejná stránka nemusí zodpovedať lokálnym zmenám.
 
-GitHub Pages: [Tool Storage](https://jozeflisy.github.io/Tool_Storage/)
+## Ovládanie
 
-## Vývoj vo VS Code
+- **+ vľavo dole na mape:** nakresli halu potiahnutím, pridaj ju podľa rozmerov alebo zapni úpravu rozloženia. Mapa má 40 × 28 políčok; nejde o geografickú mapu ani rozmery v metroch. Haly sa nesmú prekrývať.
+- **Štvorec:** pri kreslení podrž Shift alebo vo formulári zadaj rovnakú šírku a výšku. Minimálna veľkosť je 2 × 2 políčka.
+- **Úprava mapy:** potiahni halu na inú pozíciu alebo jej pravý dolný roh na zmenu veľkosti. Vybranú halu upravíš aj cez +. Zameranú halu môžeš posúvať šípkami. Tlačidlá priblíženia pomáhajú na malej obrazovke; kreslenie sa ukončí cez Hotovo alebo Escape.
+- **Otvorenie haly:** v režime prehliadania klikni na jej pôdorys alebo názov pod mapou. Enter a medzerník otvoria zameranú halu aj pri úprave mapy.
+- **+ v otvorenej hale:** pridaj náradie, uprav halu alebo ju odstráň. Slovenský názov náradia je povinný; nemecký názov a poznámky sú voliteľné. Ikony v riadku slúžia na úpravu a odstránenie. Odstránenie haly aj riadka vyžaduje prepísanie PIN `1234`.
+- **Lupa vpravo dole:** na mape hľadá v názvoch hál aj v náradí vo vnútri; v hale filtruje jej riadky podľa SK, DE a poznámok. Otvorenie haly zruší predchádzajúci filter.
+- **Vrátiť zmenu:** obnoví predchádzajúci stav údajov, najviac 30 zmien počas aktuálneho otvorenia stránky. História sa pri obnovení stránky vymaže.
+
+Prvé spustenie otvorí prázdny areál bez ukážkových hál a náradia. Úplne nezmenená ukážka uložená predchádzajúcim prototypom sa pri načítaní tiež nahradí prázdnym areálom. Ak už obsahuje vlastné úpravy alebo pridané objekty, zostane zachovaná. Názov areálu, JSON záloha a načítanie zálohy sú v ponuke + na mape.
+
+**Odstránenie všetkých údajov:** na mape zvoľ **+ → Odstrániť všetky údaje**. Dialóg zobrazí reťazec **1234**, ktorý musíš presne prepísať do poľa PIN. Až potom sa sprístupní tlačidlo odstránenia. Prázdny alebo nesprávny PIN nič neodstráni; pri každom otvorení dialógu sa zadáva znova. Rovnaké potvrdenie platí aj pre jednotlivé haly a riadky. PIN slúži ako poistka proti nechcenému kliknutiu a je zámerne viditeľný.
+
+Vymazanie všetkých údajov nahradí iba údaje Tool Storage v tomto prehliadači prázdnym areálom. Ak zápis do úložiska zlyhá, pôvodný stav zostane zachovaný. Do obnovenia stránky môžeš vymazanie vrátiť tlačidlom **Vrátiť zmenu**; pre dlhodobejšiu obnovu si predtým stiahni JSON zálohu.
+
+## Vyhľadávanie regulárnym výrazom
+
+Zapni **Regulárny výraz** v ponuke lupy. Výraz zadávaj bez obalových lomiek; používa sa JavaScript RegExp s príznakmi `iu`, teda bez rozlíšenia veľkosti písmen a s podporou Unicode.
+
+| Výraz | Príklad použitia |
+| --- | --- |
+| `v[ŕr]t.*\|Bohr.*` | Vŕtacie náradie podľa časti slovenského alebo nemeckého názvu; diakritika v regulárnom výraze zostáva významová. |
+| `^Hala A` | Názov začínajúci na Hala A. |
+| `R-\d+` | Označenie regálu v poznámkach, napr. R-12. |
+
+Bez zapnutého regulárneho výrazu sa používa doslovné vyhľadávanie bez rozlíšenia veľkosti písmen aj diakritiky. Napríklad `vrtacka` nájde `vŕtačka`.
+
+Vyhľadávanie beží v samostatnom vlákne prehliadača. Neplatný výraz zobrazí chybu; výpočet dlhší než 700 ms sa preruší, aby nezablokoval ovládanie. Maximálna dĺžka výrazu je 200 znakov.
+
+## Údaje a zálohy
+
+Každá potvrdená zmena sa automaticky ukladá do `localStorage` pod kľúčom `tool-storage.site.v1`. V bežnom režime prehliadača pretrvá aj po jeho zatvorení alebo vypnutí zariadenia. Údaje zostávajú v konkrétnom prehliadači a na konkrétnej adrese; `localhost`, `127.0.0.1` a GitHub Pages majú samostatné úložiská. Vymazanie údajov webu ich odstráni; súkromné prehliadanie nie je vhodné na trvalú evidenciu. Synchronizácia medzi zariadeniami nie je implementovaná.
+
+**Stiahnuť zálohu** exportuje celý areál do JSON. **Načítať zálohu** overí formát, rozmery a kolízie a až po potvrdení nahradí aktuálne údaje. Import má limit 5 MB. Prototyp podporuje najviac 150 hál a 2 000 riadkov na halu, ale dostupná kapacita úložiska prehliadača môže byť nižšia. Pri zlyhaní uloženia sa zobrazí upozornenie a zostáva možnosť exportu. Poškodené uložené údaje sa automaticky neprepisujú.
+
+## Lokálne spustenie
 
 Projekt používa Node.js 26, Vite 8.4.1 a vite-plugin-pwa 2.0.0. V PowerShelli používaj `npm.cmd`, pretože systém blokuje `npm.ps1`.
 
 ```powershell
 Set-Location C:\Work\PWA\Tool_Storage
-code .
-npm.cmd ci
 npm.cmd run dev
 ```
 
-`npm.cmd ci` potrebuješ pri príprave prostredia alebo zmene závislostí, nie pri každom spustení. Otvor adresu vypísanú Vite, zvyčajne `http://localhost:5173/Tool_Storage/`. Server zastavíš cez Ctrl+C.
-
-| Súbor | Úloha |
-| --- | --- |
-| `index.html` | Text Hello world, bublinky s ponukami a metadáta pre iPhone. |
-| `src/main.js` | Ovládanie bubliniek a registrácia PWA pri produkčnom zostavení. |
-| `src/style.css` | Rozloženie textu, bubliniek a ponúk vrátane bezpečných okrajov iPhonu. |
-| `vite.config.js` | Cesta webu, manifest, ikony a režim bez internetu; `registerType: 'autoUpdate'`. |
-| `public/` | Ikony kopírované do výslednej aplikácie. |
-| `scripts/generate-icons.mjs` | Zdroj ikon; po úprave spusti `npm.cmd run icons`. |
-| `.github/workflows/deploy.yml` | Zostavenie a publikovanie vetvy `main`. |
-| `package-lock.json` | Presné verzie celého stromu závislostí. |
-
-Vo VS Code sú pripravené úlohy **Terminal → Run Task**. Skratka Ctrl+Shift+B vykoná zostavenie.
-
-## Overenie PWA na PC
+Otvor adresu vypísanú Vite, zvyčajne `http://localhost:5173/Tool_Storage/`. Server zastavíš cez Ctrl+C. `npm.cmd ci` potrebuješ pri príprave prostredia alebo zmene závislostí, nie pri každom spustení. Vo VS Code sú pripravené úlohy **Terminal → Run Task**; Ctrl+Shift+B vykoná zostavenie.
 
 ```powershell
+npm.cmd test
 npm.cmd run build
 npm.cmd run preview
 ```
 
-Otvor vypísanú adresu, zvyčajne `http://localhost:4173/Tool_Storage/`. Po prvom načítaní nechaj aplikáciu chvíľu pripojenú. V nástrojoch pre vývojárov over aktiváciu obsluhy režimu bez internetu, potom vypni sieť a obnov stránku: text má zostať dostupný. Over aj otvorenie a zatvorenie oboch bubliniek.
+Náhľad produkčného zostavenia je zvyčajne na `http://localhost:4173/Tool_Storage/`. Po zmene zdrojov pre tento náhľad znovu vykonaj zostavenie.
 
-Pri `npm.cmd run dev` je registrácia režimu bez internetu vypnutá. Náhľad zobrazuje posledný obsah `dist/`; po zmene zdrojov znovu vykonaj zostavenie. Nová verzia sa po nainštalovaní aktivuje automaticky a môže obnoviť otvorenú stránku. Aplikácia neobsahuje používateľské dáta ani rozpracované formuláre.
+| Súbor | Úloha |
+| --- | --- |
+| `index.html`, `src/style.css` | Rozhranie mapy, zoznamu, formulárov a bubliniek. |
+| `src/main.js` | Stav aplikácie, kontextové ponuky, formuláre, ukladanie, zálohy a navigácia. |
+| `src/map.js` | SVG mriežka, kreslenie, presúvanie, zmena rozmerov a priblíženie. |
+| `src/model.js` | Dátový model, geometria, validácia a ukážkové údaje. |
+| `src/search.js`, `src/search-worker.js`, `src/search-core.js` | Vyhľadávanie a časové obmedzenie výpočtu. |
+| `src/model.test.js` | Testy geometrie, validácie údajov a vyhľadávania cez vstavaný Node testovací nástroj. |
+| `vite.config.js` | Cesta webu, manifest, ikony a režim bez internetu. |
+| `public/`, `scripts/generate-icons.mjs` | Ikony a ich generovanie. |
+| `.github/workflows/deploy.yml` | Zostavenie a publikovanie vetvy `main`. |
 
-## GitHub Pages a iPhone
+## PWA a publikovanie
 
-GitHub Pages sú nastavené na GitHub Actions. Úloha **Deploy Tool Storage to GitHub Pages** sa spúšťa po odoslaní do `main` alebo ručne cez Actions. Zmena iba na lokálnej vetve `devel` sa sama nepublikuje. Asistent nikdy nespúšťa `git push`; odoslanie vykonáva výlučne používateľ.
+Zachovaná je cesta `/Tool_Storage/` vo Vite aj manifeste, ikony a režim bez internetu pri produkčnom zostavení. Pri vývojovom serveri je registrácia PWA vypnutá. Pre kontrolu bez siete použi zostavenie a náhľad, najprv nechaj súbory načítať s pripojením.
 
-1. Po publikovaní otvor [aplikáciu](https://jozeflisy.github.io/Tool_Storage/) v Safari na iPhone.
-2. V ponuke zdieľania zvoľ **Pridať na plochu** a potvrď pridanie.
-3. Spusti ju z ikony a nechaj prvé načítanie dokončiť s pripojením.
-4. Vypni Wi-Fi aj mobilné dáta, aplikáciu zavri a znova otvor z ikony. Má sa zobraziť Hello world.
+GitHub Pages používa GitHub Actions. Úloha **Deploy Tool Storage to GitHub Pages** sa spúšťa po používateľovom odoslaní do `main` alebo ručne cez Actions. Asistent nikdy nespúšťa `git push`; odoslanie vykonáva výlučne používateľ.
 
-Zachovaj zhodnú cestu `/Tool_Storage/` vo Vite aj manifeste. Na iPhone použi HTTPS; `localhost` na telefóne označuje samotný telefón.
+Na iPhone otvor publikovanú HTTPS adresu v Safari, cez zdieľanie zvoľ **Pridať na plochu** a aplikáciu spusti z ikony. `localhost` na telefóne označuje samotný telefón. Existujúci režim `autoUpdate` môže po aktivácii novej verzie obnoviť otvorenú stránku; rozpracovaný nepotvrdený formulár sa neukladá.
 
-## Dokumentácia a záznam overení
+## Overenie 2026-12-08
 
-Lokálna projektová pamäť je `PROJECT_MEMORY.md`; pokyny na jej načítanie sú v `AGENTS.md`. Tieto súbory sú mimo sledovaných súborov repozitára. Obsidian poznámky a mapa sú v `C:\Work\CodexData\Obsidian\Vyvoj-PWA`.
+- Prešlo päť automatických testov geometrie, validácie importovaných údajov a doslovného aj regulárneho vyhľadávania.
+- Prešlo produkčné zostavenie vrátane súboru pre vyhľadávanie a generovania PWA.
+- V lokálnom prehliadači overené: nakreslenie a pomenovanie haly, presun myšou aj klávesnicou, zmena veľkosti, otvorenie haly, pridanie/úprava/odstránenie náradia, vrátenie zmeny a obnovenie údajov po načítaní stránky.
+- Overené vyhľadávanie regulárnym výrazom v poznámke, vyhľadanie hál podľa náradia, chybná syntax a nulový výsledok. Konzola pri skúške nehlásila chyby ani upozornenia.
+- Rozloženie skontrolované pri šírkach 390 a 1280 px. Fyzický iPhone ani aktualizácia medzi publikovanými verziami sa v tomto kroku netestovali.
+- Produkčná PWA sa po zastavení lokálneho HTTP servera znova načítala a vyhľadávanie regulárnym výrazom zostalo funkčné. Predtým bol na rovnakom pôvode načítaný starý obsah PWA; po obnovení už prehliadač zobrazil aktuálny prototyp.
 
-Pôvodná verzia s počítadlom bola 2026-12-02 publikovaná a overená na PC vrátane načítania bez servera. Verzia Hello world bola neskôr publikovaná. Nové bublinky zostávajú lokálnou zmenou na devel; výsledky pôvodného rozhrania nie sú automaticky testom tejto verzie. Skúška na fyzickom iPhone a aktualizácia medzi dvomi publikovanými verziami zatiaľ nemajú zaznamenaný výsledok.
+Lokálna projektová pamäť je `PROJECT_MEMORY.md`; pokyny sú v `AGENTS.md`. Tieto súbory sa nepublikujú. Podrobnejšia dokumentácia je v `C:\Work\CodexData\Obsidian\Vyvoj-PWA`.
 
-Posledný audit z 2026-12-02 uvádzal 4 stredne závažné nálezy v zostavovacom reťazci `vite-plugin-pwa → workbox-build → glob/minimatch`. Vynútená zmena hlavnej verzie doplnku nebola použitá. Pri aktualizácii závislostí nálezy znovu over; nejde o výsledok nového auditu.
+### Doplnenie: prázdny areál 2026-12-08
 
-## Overenie Hello world — 2026-12-02
+Na požiadanie používateľa bolo odstránené automatické napĺňanie ukážkovými dátami. Prešlo šesť testov vrátane kontroly, že odstránenie nezmenenej starej ukážky zachová akékoľvek vlastné úpravy. Produkčné zostavenie prešlo; v prehliadači bol potvrdený prázdny areál aj po opätovnom načítaní.
 
-Produkčné zostavenie cez npm.cmd run build úspešne prešlo po zjednodušení rozhrania. Vygeneroval sa manifest a obsluha režimu bez internetu. Táto zmena zostáva lokálna na vetve devel; nebola publikovaná asistentom ani testovaná na fyzickom iPhone.
+### Doplnenie: PIN pred odstránením 2026-12-08
 
-## Rozbaľovacie bublinky — 2026-12-02
-
-- Používateľ výslovne schválil doplnenie do Tool_Storage na vetve devel a upresnil rozsah: zatiaľ iba pripravené ponuky.
-- Vľavo dole je kruhové tlačidlo +, vpravo dole lupa. Panely sa otvárajú nad tlačidlami; naraz je otvorený najviac jeden.
-- Zatvorenie funguje cez pôvodné tlačidlo, krížik, kliknutie mimo, kláves Escape alebo odchod klávesnicového zamerania z ovládacieho prvku. Pri explicitnom zatvorení sa zameranie vráti na príslušnú bublinku.
-- Konkrétne akcie pridávania a vyhľadávania nie sú implementované. Text Hello world a existujúca konfigurácia PWA zostávajú.
-- Overené: úspešné produkčné zostavenie cez npm.cmd run build, generovanie manifestu a súborov pre režim bez internetu, git diff --check bez nálezov.
-- Ovládanie ani mobilné rozloženie tejto verzie neboli overené v prehliadači: po reštarte Codexu nebol dostupný nástroj na jeho ovládanie. Fyzický iPhone sa netestoval. Skúšky nesúvisiaceho prototypu v C:/Tomas sa na Tool_Storage nevzťahujú.
-- Zmeny zostávajú lokálne a necommitnuté na devel; neprebehlo odoslanie ani publikovanie. Verejná stránka nie je náhľadom tejto pracovnej vetvy.
+Pridané odstránenie všetkých údajov, haly aj riadka až po presnom prepísaní viditeľného PIN `1234`. V oddelenom produkčnom náhľade overené blokovanie prázdnej a nesprávnej hodnoty vrátane Enteru a medzier, aktivácia pri správnom PIN, zrušenie/Escape, vyprázdnenie po opätovnom otvorení dialógu, odstránenie, vrátenie zmeny a zachovanie prázdneho stavu po obnovení stránky. Používateľove údaje v bežnom náhľade sa počas skúšky nemenili. Produkčné zostavenie prešlo a konzola skúšobnej karty nehlásila chyby ani upozornenia.
