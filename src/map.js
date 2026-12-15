@@ -121,7 +121,7 @@ export function createMap({ getState, onCreate, onMove, onSelect, onOpen, onMess
     const hallId = event.target.closest('[data-hall]')?.dataset.hall;
     if (hallId) onOpen(hallId);
   });
-  svg.addEventListener('keydown', event => {
+  svg.addEventListener('keydown', async event => {
     const hallId = event.target.closest('[data-hall]')?.dataset.hall;
     if (!hallId) return;
     if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onOpen(hallId); return; }
@@ -130,7 +130,7 @@ export function createMap({ getState, onCreate, onMove, onSelect, onOpen, onMess
     if (!delta) return;
     event.preventDefault();
     const hall = getState().site.halls.find(value => value.id === hallId);
-    onMove(hallId, { x: hall.x + delta[0], y: hall.y + delta[1], w: hall.w, h: hall.h });
+    await onMove(hallId, { x: hall.x + delta[0], y: hall.y + delta[1], w: hall.w, h: hall.h });
     shapes.querySelector(`[data-hall="${CSS.escape(hallId)}"]`)?.focus();
   });
 

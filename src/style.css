@@ -666,6 +666,100 @@ td:first-child {
   color: #9ba9ac;
 }
 
+.photo-button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  max-width: 100%;
+  margin-top: 9px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: #fff;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.photo-button.has-photo {
+  background: #e8f2ed;
+  border-color: #cee3d7;
+}
+
+.photo-short {
+  display: none;
+}
+
+.photo-button .icon {
+  width: 17px;
+  height: 17px;
+}
+
+#photo-dialog {
+  width: min(620px, calc(100vw - 24px));
+  padding-bottom: 14px;
+}
+
+#photo-dialog .dialog-header {
+  margin-bottom: 16px;
+}
+
+.photo-frame {
+  border-radius: 15px;
+  overflow: hidden;
+  background: #edf2f2;
+  display: grid;
+  place-items: center;
+  min-height: 100px;
+}
+
+#photo-placeholder {
+  width: 38px;
+  height: 38px;
+  color: var(--muted);
+}
+
+#photo-preview {
+  display: block;
+  width: 100%;
+  max-height: 54vh;
+  max-height: clamp(150px, 100dvh - 335px, 62dvh);
+  object-fit: contain;
+}
+
+#photo-dialog .photo-actions {
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+
+.photo-actions button {
+  flex: 1 1 auto;
+  min-height: 46px;
+  justify-content: center;
+  padding-inline: 10px;
+}
+
+.photo-footer {
+  display: flex;
+  align-items: center;
+  margin-top: 5px;
+}
+
+.photo-footer button {
+  min-height: 44px;
+}
+
+#photo-cancel {
+  margin-left: auto;
+}
+
+#photo-remove {
+  color: #9e3941;
+}
+
 .inventory-empty {
   text-align: center;
   padding: 65px 20px;
@@ -1176,6 +1270,28 @@ dialog::backdrop {
   .notes-cell {
     flex-direction: column;
     gap: 10px;
+  }
+
+  td .photo-button {
+    width: 100%;
+    min-height: 44px;
+    padding: 5px 2px;
+    font-size: 12px;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  td .photo-button .icon {
+    width: 15px;
+    height: 15px;
+  }
+
+  td .photo-button .photo-long {
+    display: none;
+  }
+
+  td .photo-button .photo-short {
+    display: inline;
   }
 
   .row-actions .icon-button {

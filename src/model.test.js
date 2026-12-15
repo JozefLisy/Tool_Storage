@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rectangle, validRect, placementError, findSpace, validateSite, legacyDemoSite, removeUntouchedDemo, emptySite, recordsFor } from './model.js';
+import { makeBackup, readBackup } from './backup.js';
+import { photoSize } from './photos.js';
+import { photoButton } from './photo-dialog.js';
 import { matchRecords } from './search-core.js';
 
 test('drawing in either direction and constraining a square', () => {
@@ -81,4 +84,47 @@ test('only the unchanged legacy seed is cleared; saved user data is preserved', 
     const restored = validateSite(JSON.parse(JSON.stringify(stored)));
     assert.equal(removeUntouchedDemo(restored), restored);
   }
+});
+
+test('camera photos keep their aspect ratio without upscaling', () => {
+  assert.deepEqual(photoSize(4032, 3024), [1600, 1200]);
+  assert.deepEqual(photoSize(3024, 4032), [1200, 1600]);
+  assert.deepEqual(photoSize(640, 480), [640, 480]);
+});
+
+test('photo survives edits and structured cloning, prevents seed cleanup and stays out of search', async () => {
+  const site = legacyDemoSite();
+  const item = site.halls[0].items[0];
+  const before = recordsFor(site);
+  item.photo = new Blob(['jpeg data'], { type: 'image/jpeg' });
+  const restored = removeUntouchedDemo(validateSite(structuredClone(site)));
+  const copy = restored.halls[0].items[0];
+  assert.equal(await copy.photo.text(), 'jpeg data');
+  assert.deepEqual(recordsFor(restored), before);
+  assert.deepEqual(recordsFor(restored, site.halls[0].id)[0].fields, [item.sk, item.de, item.notes]);
+  assert.match(photoButton(copy.photo, item.sk, item.id), /Zobraziť fotku/);
+  assert.match(photoButton(null, item.sk, item.id), /Odfotiť/);
+  assert.doesNotMatch(photoButton(copy.photo, '<img>', 'a"b'), /<img|a"b|jpeg data/);
+});
+
+test('invalid photos and invalid photo backups are rejected', async () => {
+  const site = legacyDemoSite();
+  const item = site.halls[0].items[0];
+  for (const invalid of ['https://example.com/a.jpg', {}, null, new Blob([], { type: 'image/jpeg' }),
+    new Blob(['not a JPEG'], { type: 'text/html' }), new Blob([new Uint8Array(2_000_001)], { type: 'image/jpeg' })]) {
+    item.photo = invalid;
+    assert.throws(() => validateSite(site), /Fotka/);
+  }
+  for (const invalid of ['https://example.com/a.jpg', 'data:image/svg+xml;base64,QQ==', 'data:image/jpeg;base64,QQ==']) {
+    item.photo = invalid;
+    const file = new Blob([JSON.stringify({ ...site, version: 2 })]);
+    await assert.rejects(readBackup(file), /fotku/);
+  }
+});
+
+test('existing version 1 JSON backups still round-trip without photos', async () => {
+  const site = legacyDemoSite();
+  const file = await makeBackup(site);
+  assert.deepEqual(JSON.parse(await file.text()), site);
+  assert.deepEqual(await readBackup(file), site);
 });

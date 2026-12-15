@@ -1,6 +1,9 @@
 import './style.css';
 import { registerSW } from 'virtual:pwa-register';
-import { GRID, COLORS, STORAGE_KEY, LIMITS, id, clone, emptySite, removeUntouchedDemo, validateSite, placementError, findSpace, recordsFor } from './model.js';
+import { GRID, COLORS, STORAGE_KEY, LIMITS, id, clone, emptySite, removeUntouchedDemo, validateSite, placementError, findSpace, recordsFor, hasPhotos } from './model.js';
+import { DATABASE_MARKER, readDatabase, persistSite } from './storage.js';
+import { makeBackup, readBackup } from './backup.js';
+import { createPhotoDialog, photoButton } from './photo-dialog.js';
 import { createMap } from './map.js';
 import { createSearch } from './search.js';
 import { byId, esc, icon } from './ui.js';
@@ -11,11 +14,18 @@ let site;
 let storageLocked = false;
 let invalidStoredData = null;
 let saved = true;
+let saving = false;
 let loadError = '';
 try {
   const raw = localStorage.getItem(STORAGE_KEY);
   let shouldPersist = raw === null;
-  if (raw === null) {
+  if (raw === DATABASE_MARKER) {
+    try { site = validateSite(await readDatabase()); }
+    catch {
+      site = emptySite(); storageLocked = true;
+      loadError = 'Areál s fotkami sa nepodarilo načítať. Obnov stránku alebo načítaj zálohu. Údaje neboli prepísané.';
+    }
+  } else if (raw === null) {
     site = emptySite();
   } else {
     try {
@@ -55,6 +65,7 @@ const confirmDialog = byId('confirm-dialog');
 const confirmPin = byId('confirm-pin');
 const queryInput = byId('search-input');
 const regexInput = byId('regex-mode');
+const photoDialog = createPhotoDialog();
 const panels = new Map([...document.querySelectorAll('.floating-control')].map(root => {
   const trigger = root.querySelector('.floating-trigger');
   const panel = byId(trigger.getAttribute('aria-controls'));
@@ -72,7 +83,7 @@ const map = createMap({
     if (error) { toast(error); return; }
     const next = clone(site);
     Object.assign(next.halls.find(hall => hall.id === movingId), rect);
-    commit(next, 'Rozloženie uložené');
+    return commit(next, 'Rozloženie uložené');
   },
 });
 
@@ -101,24 +112,31 @@ function showStorageState() {
   byId('storage-error').hidden = !loadError;
 }
 
-function commit(next, message, { remember = true, replace = false, requirePersist = false } = {}) {
+async function commit(next, message, { remember = true, replace = false, requirePersist = false } = {}) {
+  if (saving) return false;
   if (storageLocked && !replace) { toast('Najprv načítaj zálohu alebo odstráň poškodené údaje. Pôvodné údaje sú chránené.'); return false; }
   const validated = validateSite(next);
-  if (requirePersist) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(validated)); }
-    catch { toast('Údaje sa nepodarilo odstrániť z úložiska. Zostali zachované.'); return false; }
+  saving = true;
+  try {
+    await persistSite(validated);
+    saved = true; loadError = '';
+  } catch {
+    if (requirePersist || replace || hasPhotos(site) || hasPhotos(validated)) {
+      toast('Zmenu sa nepodarilo uložiť. Pôvodné údaje zostali zachované.');
+      return false;
+    }
+    saved = false;
+    loadError = 'Zmenu sa nepodarilo uložiť do prehliadača. Pred zatvorením stránky si cez + stiahni zálohu údajov.';
+  } finally { saving = false; }
+  if (remember) {
+    history.push(site);
+    if (history.length > 30) history.shift();
+  } else {
+    history.pop();
   }
-  if (remember) { history.push(clone(site)); if (history.length > 30) history.shift(); }
   site = validated;
   storageLocked = false;
   invalidStoredData = null;
-  try {
-    if (!requirePersist) localStorage.setItem(STORAGE_KEY, JSON.stringify(site));
-    saved = true; loadError = '';
-  } catch {
-    saved = false;
-    loadError = 'Zmenu sa nepodarilo uložiť do prehliadača. Pred zatvorením stránky si cez + stiahni zálohu údajov.';
-  }
   if (hallId && !currentHall()) hallId = null;
   if (!hallId && location.hash) window.history.replaceState(null, '', location.pathname + location.search);
   if (selectedId && !site.halls.some(hall => hall.id === selectedId)) selectedId = null;
@@ -157,7 +175,7 @@ for (const control of panels.values()) {
 document.addEventListener('pointerdown', event => { if (activePanel && !activePanel.root.contains(event.target)) closePanel(); });
 document.addEventListener('focusin', event => { if (activePanel && !activePanel.root.contains(event.target)) closePanel(); });
 document.addEventListener('keydown', event => {
-  if (event.key !== 'Escape' || editor.open || confirmDialog.open) return;
+  if (event.key !== 'Escape' || editor.open || confirmDialog.open || byId('photo-dialog').open) return;
   if (activePanel) { event.preventDefault(); closePanel(true); }
   else if (mode !== 'view') { event.preventDefault(); setMode('view'); }
 });
@@ -183,7 +201,7 @@ function renderMenu() {
     ...(selectedId ? [menuOption('edit-selected', 'Upraviť vybranú halu', 'Názov, farba a presné rozmery', 'edit'), menuOption('open-selected', 'Otvoriť vybranú halu', 'Prejsť na zoznam náradia', 'box')] : []),
     '<div class="menu-separator"></div>',
     menuOption('rename-site', 'Pomenovať areál', site.name, 'edit'),
-    menuOption('export', 'Stiahnuť zálohu', 'Mapa aj všetko náradie v jednom súbore', 'save'),
+    menuOption('export', 'Stiahnuť zálohu', 'Mapa, náradie aj fotky v jednom súbore', 'save'),
     menuOption('import', 'Načítať zálohu', 'Obnoviť areál zo súboru', 'box'),
     '<div class="menu-separator"></div>',
     menuOption('clear-data', 'Odstrániť všetky údaje', 'Vyprázdniť areál po zadaní PIN 1234', 'trash', true),
@@ -216,8 +234,8 @@ byId('action-content').addEventListener('click', event => {
     'rename-site': () => openEditor({ kind: 'site' }, 'Názov areálu', field('name', 'Názov areálu', site.name, { required: true })),
     export: exportBackup,
     import: () => { byId('import-file').value = ''; byId('import-file').click(); },
-    'clear-data': () => confirmChange('Odstrániť všetky údaje?', 'Odstránia sa všetky haly, náradie a poznámky z tohto prehliadača. Areál bude prázdny. Predtým si môžeš stiahnuť zálohu; do obnovenia stránky môžeš zmenu vrátiť.', 'Odstrániť všetky údaje', () => {
-      if (commit(emptySite(), 'Všetky údaje odstránené', { replace: true, requirePersist: true })) {
+    'clear-data': () => confirmChange('Odstrániť všetky údaje?', 'Z tohto prehliadača sa odstránia všetky haly, náradie, poznámky aj fotky. Predtým si môžeš stiahnuť zálohu. Do obnovenia stránky môžeš zmenu vrátiť.', 'Odstrániť všetky údaje', async () => {
+      if (await commit(emptySite(), 'Všetky údaje odstránené', { replace: true, requirePersist: true })) {
         mode = 'view'; selectedId = null; navigate();
       }
     }, { requirePin: true }),
@@ -251,13 +269,29 @@ function openItemEditor(item = null) {
   const hall = currentHall();
   if (!hall) return;
   if (!item && hall.items.length >= LIMITS.items) { toast(`Hala môže obsahovať najviac ${LIMITS.items} riadkov.`); return; }
-  openEditor({ kind: 'item', id: item?.id, hallId: hall.id }, item ? 'Upraviť náradie' : 'Nové náradie',
+  openEditor({ kind: 'item', id: item?.id, hallId: hall.id, photo: item?.photo }, item ? 'Upraviť náradie' : 'Nové náradie',
     field('sk', 'Názov v slovenčine · SK', item?.sk ?? '', { required: true }) +
     field('de', 'Názov v nemčine · DE', item?.de ?? '') +
-    `<div class="field"><label for="field-notes">Poznámky</label><textarea id="field-notes" name="notes" maxlength="${LIMITS.notes}" placeholder="Umiestnenie v hale, označenie, stav…">${esc(item?.notes ?? '')}</textarea></div>`);
+    `<div class="field"><label for="field-notes">Poznámky</label><textarea id="field-notes" name="notes" maxlength="${LIMITS.notes}" placeholder="Umiestnenie v hale, označenie, stav…">${esc(item?.notes ?? '')}</textarea></div>` +
+    `<div id="editor-photo-field">${photoButton(item?.photo, item?.sk ?? 'náradie')}</div>`);
 }
-editorForm.addEventListener('submit', event => {
+editorForm.addEventListener('click', event => {
+  if (!event.target.closest('#editor-photo')) return;
+  const context = editorContext;
+  const name = byId('field-sk').value.trim() || 'Nové náradie';
+  photoDialog.open({
+    name, original: context.photo, editing: true,
+    onSave: photo => {
+      context.photo = photo;
+      byId('editor-photo-field').innerHTML = photoButton(photo, name) +
+        '<p class="field-hint">Fotka je pripravená. Ulož náradie, aby sa zachovala.</p>';
+    },
+  });
+});
+editor.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
+editorForm.addEventListener('submit', async event => {
   event.preventDefault();
+  if (saving) return;
   const fields = new FormData(editorForm);
   const text = name => String(fields.get(name) ?? '').trim();
   const next = clone(site);
@@ -275,6 +309,7 @@ editorForm.addEventListener('submit', event => {
       if (!text('sk')) throw new Error('Zadaj slovenský názov náradia.');
       const hall = next.halls.find(value => value.id === editorContext.hallId);
       const values = { sk: text('sk'), de: text('de'), notes: text('notes') };
+      if (editorContext.photo) values.photo = editorContext.photo;
       if (editorContext.id) Object.assign(hall.items.find(item => item.id === editorContext.id), values);
       else hall.items.push({ id: id(), ...values });
       message = editorContext.id ? 'Náradie upravené' : 'Náradie pridané';
@@ -282,14 +317,19 @@ editorForm.addEventListener('submit', event => {
       if (!text('name')) throw new Error('Zadaj názov areálu.');
       next.name = text('name'); message = 'Areál premenovaný';
     }
-    if (!commit(next, message)) return;
+    editorForm.inert = true;
+    if (!await commit(next, message)) throw new Error('Zmenu sa nepodarilo uložiť. Skontroluj voľné miesto v zariadení a skús to znova.');
     editor.close();
     if (mode === 'draw') setMode('view');
   } catch (error) { byId('editor-error').textContent = error.message; byId('editor-error').hidden = false; }
+  finally { editorForm.inert = false; }
 });
 byId('editor-close').addEventListener('click', () => editor.close());
 byId('editor-cancel').addEventListener('click', () => editor.close());
-editor.addEventListener('close', () => byId('add-toggle').focus({ preventScroll: true }));
+editor.addEventListener('close', () => {
+  editorContext = null;
+  byId('add-toggle').focus({ preventScroll: true });
+});
 
 function confirmChange(title, message, accept, callback, { requirePin = false } = {}) {
   byId('confirm-title').textContent = title;
@@ -321,20 +361,25 @@ confirmDialog.addEventListener('close', () => {
   byId('add-toggle').focus({ preventScroll: true });
 });
 
-function exportBackup() {
-  const blob = new Blob([invalidStoredData ?? JSON.stringify(site, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url; link.download = `tool-storage-${new Date().toISOString().slice(0, 10)}.json`;
-  link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+async function exportBackup() {
+  if (storageLocked && invalidStoredData === null) { toast('Údaje pre zálohu nie sú dostupné.'); return; }
+  try {
+    const blob = invalidStoredData === null ? await makeBackup(site) :
+      new Blob([invalidStoredData], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `tool-storage-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  } catch (error) { toast(error.message || 'Zálohu sa nepodarilo vytvoriť.'); }
 }
 byId('import-file').addEventListener('change', async event => {
   const file = event.target.files?.[0];
   if (!file) return;
   try {
-    if (file.size > 5_000_000) throw new Error('Záloha je príliš veľká. Limit je 5 MB.');
-    const imported = validateSite(JSON.parse(await file.text()));
-    confirmChange('Načítať zálohu?', `Areál „${imported.name}“ (${imported.halls.length} hál) nahradí aktuálne údaje. Zmenu môžeš vrátiť.`, 'Načítať zálohu', () => { hallId = null; mode = 'view'; clearSearch(false); commit(imported, 'Záloha načítaná', { replace: true }); });
+    const imported = await readBackup(file);
+    confirmChange('Načítať zálohu?', `Areál „${imported.name}“ (${imported.halls.length} hál) nahradí aktuálne údaje vrátane fotiek. Zmenu môžeš vrátiť.`, 'Načítať zálohu', async () => {
+      if (await commit(imported, 'Záloha načítaná', { replace: true })) navigate(null, false);
+    });
   } catch (error) { toast(error instanceof SyntaxError ? 'Súbor neobsahuje platnú JSON zálohu.' : error.message); }
 });
 
@@ -369,7 +414,7 @@ function renderResults() {
   if (hall) {
     const rows = filtered(hall.items);
     byId('inventory-count').textContent = `${rows.length} / ${hall.items.length} riadkov`;
-    byId('inventory-rows').innerHTML = rows.map(item => `<tr><td>${esc(item.sk)}</td><td>${item.de ? esc(item.de) : '<span class="empty-value">—</span>'}</td><td><div class="notes-cell"><span class="notes-text">${item.notes ? esc(item.notes) : '<span class="empty-value">—</span>'}</span><div class="row-actions"><button class="icon-button" type="button" data-edit-item="${esc(item.id)}" aria-label="Upraviť ${esc(item.sk)}">${icon('edit')}</button><button class="icon-button delete-item" type="button" data-delete-item="${esc(item.id)}" aria-label="Odstrániť ${esc(item.sk)}">${icon('trash')}</button></div></div></td></tr>`).join('');
+    byId('inventory-rows').innerHTML = rows.map(item => `<tr><td>${esc(item.sk)}${photoButton(item.photo, item.sk, item.id)}</td><td>${item.de ? esc(item.de) : '<span class="empty-value">—</span>'}</td><td><div class="notes-cell"><span class="notes-text">${item.notes ? esc(item.notes) : '<span class="empty-value">—</span>'}</span><div class="row-actions"><button class="icon-button" type="button" data-edit-item="${esc(item.id)}" aria-label="Upraviť ${esc(item.sk)}">${icon('edit')}</button><button class="icon-button delete-item" type="button" data-delete-item="${esc(item.id)}" aria-label="Odstrániť ${esc(item.sk)}">${icon('trash')}</button></div></div></td></tr>`).join('');
     byId('inventory-empty').hidden = rows.length > 0;
     byId('inventory-empty-title').textContent = query ? 'Žiadne zodpovedajúce náradie' : 'Zatiaľ je tu prázdno';
     byId('inventory-empty-text').textContent = query ? 'Zmeň výraz alebo zruš vyhľadávanie.' : 'Cez + pridaj prvý kus náradia.';
@@ -397,10 +442,29 @@ function render() {
   showStorageState(); renderSelection(); renderMenu(); runSearch();
 }
 
+function openItemPhoto(hall, item) {
+  photoDialog.open({
+    name: item.sk, original: item.photo,
+    onSave: async photo => {
+      const next = clone(site);
+      const target = next.halls.find(value => value.id === hall.id)?.items.find(value => value.id === item.id);
+      if (!target) throw new Error('Náradie sa už v tejto hale nenachádza.');
+      if (photo) target.photo = photo;
+      else delete target.photo;
+      if (!await commit(next, photo ? 'Fotka uložená' : 'Fotka odstránená', { requirePersist: true })) {
+        throw new Error('Fotku sa nepodarilo uložiť. Skontroluj voľné miesto v zariadení a skús to znova.');
+      }
+    },
+    onRemove: accept => confirmChange('Odstrániť fotku?', `Odstráni sa len fotka náradia „${item.sk}“. Riadok zostane zachovaný.`, 'Odstrániť fotku', accept, { requirePin: true }),
+  });
+}
+
 byId('inventory-rows').addEventListener('click', event => {
+  const photoId = event.target.closest('[data-photo-item]')?.dataset.photoItem;
   const editId = event.target.closest('[data-edit-item]')?.dataset.editItem;
   const deleteId = event.target.closest('[data-delete-item]')?.dataset.deleteItem;
   const hall = currentHall();
+  if (photoId) openItemPhoto(hall, hall.items.find(item => item.id === photoId));
   if (editId) openItemEditor(hall.items.find(item => item.id === editId));
   if (deleteId) {
     const item = hall.items.find(value => value.id === deleteId);
@@ -417,8 +481,8 @@ byId('finish-edit').addEventListener('click', () => setMode('view'));
 byId('undo-button').addEventListener('click', () => {
   if (!history.length) return;
   map.cancel(); closePanel(); clearSearch(false);
-  commit(history.pop(), 'Posledná zmena vrátená', { remember: false });
+  commit(history.at(-1), 'Posledná zmena vrátená', { remember: false });
 });
 window.addEventListener('popstate', () => navigate(readRoute(), false));
-window.addEventListener('beforeunload', event => { if (!saved) { event.preventDefault(); event.returnValue = ''; } });
+window.addEventListener('beforeunload', event => { if (!saved || saving) { event.preventDefault(); event.returnValue = ''; } });
 render();

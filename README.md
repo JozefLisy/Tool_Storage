@@ -13,6 +13,7 @@ Lokálna vetva `devel` sa automaticky nepublikuje. Aktuálny prototyp si pozri c
 - **Úprava mapy:** potiahni halu na inú pozíciu alebo jej pravý dolný roh na zmenu veľkosti. Vybranú halu upravíš aj cez +. Zameranú halu môžeš posúvať šípkami. Tlačidlá priblíženia pomáhajú na malej obrazovke; kreslenie sa ukončí cez Hotovo alebo Escape.
 - **Otvorenie haly:** v režime prehliadania klikni na jej pôdorys alebo názov pod mapou. Enter a medzerník otvoria zameranú halu aj pri úprave mapy.
 - **+ v otvorenej hale:** pridaj náradie, uprav halu alebo ju odstráň. Slovenský názov náradia je povinný; nemecký názov a poznámky sú voliteľné. Ikony v riadku slúžia na úpravu a odstránenie. Odstránenie haly aj riadka vyžaduje prepísanie PIN `1234`.
+- **Fotka náradia** sa otvorí cez tlačidlo pod slovenským názvom. Na mobile je označené **Fotka**, na širšej obrazovke **Zobraziť fotku**.
 - **Lupa vpravo dole:** na mape hľadá v názvoch hál aj v náradí vo vnútri; v hale filtruje jej riadky podľa SK, DE a poznámok. Otvorenie haly zruší predchádzajúci filter.
 - **Vrátiť zmenu:** obnoví predchádzajúci stav údajov, najviac 30 zmien počas aktuálneho otvorenia stránky. História sa pri obnovení stránky vymaže.
 
@@ -21,6 +22,15 @@ Prvé spustenie otvorí prázdny areál bez ukážkových hál a náradia. Úpln
 **Odstránenie všetkých údajov:** na mape zvoľ **+ → Odstrániť všetky údaje**. Dialóg zobrazí reťazec **1234**, ktorý musíš presne prepísať do poľa PIN. Až potom sa sprístupní tlačidlo odstránenia. Prázdny alebo nesprávny PIN nič neodstráni; pri každom otvorení dialógu sa zadáva znova. Rovnaké potvrdenie platí aj pre jednotlivé haly a riadky. PIN slúži ako poistka proti nechcenému kliknutiu a je zámerne viditeľný.
 
 Vymazanie všetkých údajov nahradí iba údaje Tool Storage v tomto prehliadači prázdnym areálom. Ak zápis do úložiska zlyhá, pôvodný stav zostane zachovaný. Do obnovenia stránky môžeš vymazanie vrátiť tlačidlom **Vrátiť zmenu**; pre dlhodobejšiu obnovu si predtým stiahni JSON zálohu.
+
+## Fotky náradia
+
+1. V riadku náradia zvoľ **Odfotiť**. Aplikácia požiada o zadný fotoaparát. Ak prehliadač priamu voľbu fotoaparátu nepodporuje, ponúkne výber obrázka.
+2. V náhľade môžeš zvoliť **Uložiť fotku**, **Odfotiť znova** alebo **Zrušiť**. Pri vytváraní alebo úprave náradia zvoľ **Použiť fotku** a potom ulož celý formulár.
+3. Každý riadok má najviac jednu fotku. Pri otvorenej fotke môžeš zvoliť **Odfotiť novú**. Až po potvrdení sa nahradí pôvodný záber. Zrušenie ho ponechá bez zmeny.
+4. Odstránenie samotnej fotky z riadka vyžaduje prepísanie PIN `1234`. Riadok aj s poznámkami zostane. Odstránenie alebo výmenu fotky môžeš vrátiť cez **Vrátiť zmenu**.
+
+Fotka sa spracuje v zariadení ako JPEG s dlhšou stranou najviac 1 600 px a veľkosťou najviac 2 MB. Náhľad zobrazuje výsledný JPEG. Aplikácia neposiela fotky na server.
 
 ## Vyhľadávanie regulárnym výrazom
 
@@ -38,9 +48,9 @@ Vyhľadávanie beží v samostatnom vlákne prehliadača. Neplatný výraz zobra
 
 ## Údaje a zálohy
 
-Každá potvrdená zmena sa automaticky ukladá do `localStorage` pod kľúčom `tool-storage.site.v1`. V bežnom režime prehliadača pretrvá aj po jeho zatvorení alebo vypnutí zariadenia. Údaje zostávajú v konkrétnom prehliadači a na konkrétnej adrese; `localhost`, `127.0.0.1` a GitHub Pages majú samostatné úložiská. Vymazanie údajov webu ich odstráni; súkromné prehliadanie nie je vhodné na trvalú evidenciu. Synchronizácia medzi zariadeniami nie je implementovaná.
+Areál bez fotiek sa pôvodne ukladá do `localStorage` pod kľúčom `tool-storage.site.v1`. Pri prvom uložení fotky aplikácia zapíše celý areál s fotkami v jednej transakcii do IndexedDB (`tool-storage`, úložisko `sites`). Až po úspešnom zápise uloží do pôvodného kľúča odkaz na databázu. Ďalšie zmeny vrátane vymazania prebiehajú v tej istej databáze. V bežnom režime prehliadača údaje pretrvajú aj po jeho zatvorení alebo vypnutí zariadenia. Údaje zostávajú v konkrétnom prehliadači a na konkrétnej adrese; `localhost`, `127.0.0.1` a GitHub Pages majú samostatné úložiská. Vymazanie údajov webu ich odstráni; súkromné prehliadanie nie je vhodné na trvalú evidenciu. Synchronizácia medzi zariadeniami nie je implementovaná.
 
-**Stiahnuť zálohu** exportuje celý areál do JSON. **Načítať zálohu** overí formát, rozmery a kolízie a až po potvrdení nahradí aktuálne údaje. Import má limit 5 MB. Prototyp podporuje najviac 150 hál a 2 000 riadkov na halu, ale dostupná kapacita úložiska prehliadača môže byť nižšia. Pri zlyhaní uloženia sa zobrazí upozornenie a zostáva možnosť exportu. Poškodené uložené údaje sa automaticky neprepisujú.
+**Stiahnuť zálohu** exportuje celý areál do JSON. **Načítať zálohu** overí formát, rozmery a kolízie a až po potvrdení nahradí aktuálne údaje. Aplikácia načíta aj staršie zálohy bez fotiek (verzia 1). Zálohy s fotkami (verzia 2) obsahujú aj JPEG obrázky a vyžadujú túto alebo novšiu verziu aplikácie. Limit súboru pre export aj import je 128 MB. Prototyp podporuje najviac 150 hál a 2 000 riadkov na halu, ale dostupná kapacita úložiska prehliadača môže byť nižšia. Pri zlyhaní uloženia sa zobrazí upozornenie a zostáva možnosť exportu. Poškodené uložené údaje sa automaticky neprepisujú.
 
 ## Lokálne spustenie
 
@@ -65,6 +75,8 @@ Náhľad produkčného zostavenia je zvyčajne na `http://localhost:4173/Tool_St
 | --- | --- |
 | `index.html`, `src/style.css` | Rozhranie mapy, zoznamu, formulárov a bubliniek. |
 | `src/main.js` | Stav aplikácie, kontextové ponuky, formuláre, ukladanie, zálohy a navigácia. |
+| `src/photo-dialog.js`, `src/photos.js` | Odfotenie, náhľad, výmena a spracovanie fotky. |
+| `src/storage.js`, `src/backup.js` | Ukladanie areálu a prenositeľné zálohy s fotkami. |
 | `src/map.js` | SVG mriežka, kreslenie, presúvanie, zmena rozmerov a priblíženie. |
 | `src/model.js` | Dátový model, geometria, validácia a ukážkové údaje. |
 | `src/search.js`, `src/search-worker.js`, `src/search-core.js` | Vyhľadávanie a časové obmedzenie výpočtu. |

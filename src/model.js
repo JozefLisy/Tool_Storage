@@ -2,6 +2,8 @@ export const GRID = Object.freeze({ cols: 40, rows: 28, cell: 25 });
 export const COLORS = Object.freeze(['sage', 'sand', 'blue', 'rose']);
 export const STORAGE_KEY = 'tool-storage.site.v1';
 export const LIMITS = Object.freeze({ halls: 150, items: 2000, name: 100, notes: 2000 });
+export const MAX_PHOTO_BYTES = 2_000_000;
+export const hasPhotos = site => site.halls.some(hall => hall.items.some(item => item.photo));
 export const id = () => globalThis.crypto?.randomUUID?.() ?? `id-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 export const clone = (value) => structuredClone(value);
 export const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
@@ -66,6 +68,7 @@ export function legacyDemoSite() {
 }
 
 export function removeUntouchedDemo(site) {
+  if (hasPhotos(site)) return site;
   const contents = value => JSON.stringify({
     name: value.name,
     halls: value.halls.map(hall => ({
@@ -96,6 +99,10 @@ export function validateSite(data) {
     for (const item of hall.items) {
       if (!item || !text(item.sk, LIMITS.name, true) || !text(item.de, LIMITS.name) || !text(item.notes, LIMITS.notes)) throw new Error('Niektorý riadok náradia má neplatné údaje.');
       unique(item.id);
+      if (item.photo !== undefined && (!(item.photo instanceof Blob) || item.photo.type !== 'image/jpeg' ||
+          !item.photo.size || item.photo.size > MAX_PHOTO_BYTES)) {
+        throw new Error('Fotka náradia má neplatný formát alebo veľkosť.');
+      }
     }
   }
   for (let i = 0; i < data.halls.length; i++) {
@@ -104,7 +111,7 @@ export function validateSite(data) {
   // Rebuild only supported fields; imported JSON never supplies application settings or markup.
   return { version: 1, name: data.name, halls: data.halls.map(hall => ({
     id: hall.id, name: hall.name, x: hall.x, y: hall.y, w: hall.w, h: hall.h, color: hall.color,
-    items: hall.items.map(item => ({ id: item.id, sk: item.sk, de: item.de, notes: item.notes })),
+    items: hall.items.map(({ id, sk, de, notes, photo }) => ({ id, sk, de, notes, ...(photo && { photo }) })),
   })) };
 }
 
