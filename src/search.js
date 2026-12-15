@@ -16,15 +16,15 @@ export function createSearch(onResult) {
   function search(records, query, regex) {
     cancel();
     const current = generation;
-    if (!query) { onResult({ ids: null, error: '', busy: false }); return; }
-    onResult({ ids: null, error: '', busy: true });
+    if (!query) { onResult({ hits: null, error: '', busy: false }); return; }
+    onResult({ hits: null, error: '', busy: true });
     debounce = setTimeout(() => {
       const finish = result => {
         if (current !== generation) return;
         clearTimeout(deadline);
         worker?.terminate();
         worker = null;
-        onResult({ ids: null, error: '', busy: false, ...result });
+        onResult({ hits: null, error: '', busy: false, ...result });
       };
       try {
         worker = new Worker(new URL('./search-worker.js', import.meta.url), { type: 'module' });

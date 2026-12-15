@@ -38,7 +38,11 @@
         <div><button class="back-button" id="back-button" type="button" hidden>Späť na mapu areálu</button><p class="eyebrow" id="page-eyebrow">MAPA AREÁLU</p><h1 id="page-title" tabindex="-1">Môj areál</h1><p class="page-description" id="page-description">Klikni na halu a pozri si, čo je vnútri.</p></div>
         <div class="stats" id="stats"></div>
       </div>
-      <div class="search-summary" id="search-summary" hidden><span id="search-summary-text" role="status"></span><button class="text-button" id="clear-filter" type="button">Zrušiť vyhľadávanie</button></div>
+      <div class="search-summary" id="search-summary" hidden>
+        <span id="search-summary-text" role="status"></span>
+        <button class="text-button" id="show-results" type="button" hidden>Výsledky</button>
+        <button class="text-button" id="clear-filter" type="button">Zrušiť vyhľadávanie</button>
+      </div>
 
       <section id="map-view" aria-label="Mapa areálu">
         <div class="map-toolbar"><div class="mode-info"><span class="mode-badge" id="mode-badge">Prehliadanie</span><span id="mode-help">Otvor halu kliknutím.</span></div><div class="map-tools"><button class="secondary" id="finish-edit" type="button" hidden>Hotovo</button><button class="icon-button" id="zoom-out" type="button" aria-label="Oddialiť mapu">−</button><button class="text-button zoom-label" id="zoom-reset" type="button" aria-label="Prispôsobiť mapu">100 %</button><button class="icon-button" id="zoom-in" type="button" aria-label="Priblížiť mapu">+</button></div></div>
@@ -70,8 +74,9 @@
     <div class="floating-control floating-control--right">
       <button class="floating-trigger" id="search-toggle" type="button" aria-label="Vyhľadávať" aria-haspopup="dialog" aria-expanded="false" aria-controls="search-panel"><svg class="icon" aria-hidden="true"><use href="#i-search" /></svg></button>
       <section class="floating-panel" id="search-panel" role="dialog" aria-modal="false" aria-labelledby="search-heading" hidden><header class="panel-header"><div><p class="eyebrow" id="search-context">V CELOM AREÁLI</p><h2 id="search-heading">Vyhľadávanie</h2></div><button class="icon-button" data-close-panel type="button" aria-label="Zavrieť vyhľadávanie"><svg class="icon"><use href="#i-close" /></svg></button></header>
-        <label for="search-input">Čo hľadáš?</label><input id="search-input" type="search" maxlength="200" placeholder="Názov haly, náradie, poznámka…" autocomplete="off" />
+        <label for="search-input">Čo hľadáš?</label><input id="search-input" type="search" maxlength="200" placeholder="Názov haly, náradie, poznámka…" autocomplete="off" enterkeyhint="go" aria-controls="search-results" />
         <label class="checkbox-label"><input id="regex-mode" type="checkbox" />Regulárny výraz</label><p class="field-hint" id="search-hint">Hľadá aj bez diakritiky. Napríklad „vrtacka“.</p><p id="search-error" class="form-error" role="alert" hidden></p><p id="search-status" class="search-status" role="status">Hľadaj názvy alebo náradie vo vnútri hál.</p>
+        <div id="search-results" role="group" aria-label="Výsledky vyhľadávania" hidden></div>
       </section>
     </div>
 

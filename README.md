@@ -14,7 +14,7 @@ Lokálna vetva `devel` sa automaticky nepublikuje. Aktuálny prototyp si pozri c
 - **Otvorenie haly:** v režime prehliadania klikni na jej pôdorys alebo názov pod mapou. Enter a medzerník otvoria zameranú halu aj pri úprave mapy.
 - **+ v otvorenej hale:** pridaj náradie, uprav halu alebo ju odstráň. Slovenský názov náradia je povinný; nemecký názov a poznámky sú voliteľné. Ikony v riadku slúžia na úpravu a odstránenie. Odstránenie haly aj riadka vyžaduje prepísanie PIN `1234`.
 - **Fotka náradia** sa otvorí cez tlačidlo pod slovenským názvom. Na mobile je označené **Fotka**, na širšej obrazovke **Zobraziť fotku**.
-- **Lupa vpravo dole:** na mape hľadá v názvoch hál aj v náradí vo vnútri; v hale filtruje jej riadky podľa SK, DE a poznámok. Otvorenie haly zruší predchádzajúci filter.
+- **Lupa vpravo dole** hľadá na mape v názvoch hál aj v ich náradí. V otvorenej hale prehľadáva názvy SK, DE a poznámky jej náradia.
 - **Vrátiť zmenu:** obnoví predchádzajúci stav údajov, najviac 30 zmien počas aktuálneho otvorenia stránky. História sa pri obnovení stránky vymaže.
 
 Prvé spustenie otvorí prázdny areál bez ukážkových hál a náradia. Úplne nezmenená ukážka uložená predchádzajúcim prototypom sa pri načítaní tiež nahradí prázdnym areálom. Ak už obsahuje vlastné úpravy alebo pridané objekty, zostane zachovaná. Názov areálu, JSON záloha a načítanie zálohy sú v ponuke + na mape.
@@ -31,6 +31,14 @@ Vymazanie všetkých údajov nahradí iba údaje Tool Storage v tomto prehliada�
 4. Odstránenie samotnej fotky z riadka vyžaduje prepísanie PIN `1234`. Riadok aj s poznámkami zostane. Odstránenie alebo výmenu fotky môžeš vrátiť cez **Vrátiť zmenu**.
 
 Fotka sa spracuje v zariadení ako JPEG s dlhšou stranou najviac 1 600 px a veľkosťou najviac 2 MB. Náhľad zobrazuje výsledný JPEG. Aplikácia neposiela fotky na server.
+
+## Prechod na výsledok vyhľadávania
+
+V lupe zadaj napríklad `Fl`. Ak je taká položka v hale Hh, vyber **Hh → Fl**. Aplikácia otvorí Hh, zachová filter, posunie zoznam na vybraný riadok a zvýrazní zhodu. Kláves **Enter** otvorí prvý výsledok. Ak vyberieš priamo výsledok s názvom haly, zobrazí sa celý jej zoznam.
+
+Každý riadok sa vo výsledkoch uvádza raz. Lupa pri zhode v poznámke ukáže výňatok okolo nájdeného textu. Ďalšie výsledky sa zobrazujú po 20. Po zatvorení lupy môžeš použiť **Prejsť na výsledok** alebo pri viacerých zhodách **Výsledky**.
+
+**Späť na mapu areálu** obnoví pôvodné hľadanie z mapy. **Zrušiť vyhľadávanie** zruší filter a zobrazí opäť celý zoznam.
 
 ## Vyhľadávanie regulárnym výrazom
 
@@ -79,7 +87,7 @@ Náhľad produkčného zostavenia je zvyčajne na `http://localhost:4173/Tool_St
 | `src/storage.js`, `src/backup.js` | Ukladanie areálu a prenositeľné zálohy s fotkami. |
 | `src/map.js` | SVG mriežka, kreslenie, presúvanie, zmena rozmerov a priblíženie. |
 | `src/model.js` | Dátový model, geometria, validácia a ukážkové údaje. |
-| `src/search.js`, `src/search-worker.js`, `src/search-core.js` | Vyhľadávanie a časové obmedzenie výpočtu. |
+| `src/search.js`, `src/search-worker.js`, `src/search-core.js`, `src/search-results.js` | Vyhľadávanie, časové obmedzenie výpočtu, zoznam výsledkov a zvýraznenie zhody. |
 | `src/model.test.js` | Testy geometrie, validácie údajov a vyhľadávania cez vstavaný Node testovací nástroj. |
 | `vite.config.js` | Cesta webu, manifest, ikony a režim bez internetu. |
 | `public/`, `scripts/generate-icons.mjs` | Ikony a ich generovanie. |

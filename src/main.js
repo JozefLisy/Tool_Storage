@@ -6,6 +6,8 @@ import { makeBackup, readBackup } from './backup.js';
 import { createPhotoDialog, photoButton } from './photo-dialog.js';
 import { createMap } from './map.js';
 import { createSearch } from './search.js';
+import { matchingIds } from './search-core.js';
+import { markedText, renderHitList } from './search-results.js';
 import { byId, esc, icon } from './ui.js';
 
 if (!import.meta.env.DEV) registerSW({ immediate: true, onRegisterError: error => console.error('Registrácia PWA zlyhala:', error) });
@@ -51,6 +53,9 @@ let hallId = readRoute();
 let mode = 'view';
 let selectedId = null;
 let matches = null;
+let searchHits = null;
+let mapQuery = null;
+let openWhenReady = false;
 let searchError = '';
 let searchBusy = false;
 let activePanel = null;
@@ -87,12 +92,19 @@ const map = createMap({
   },
 });
 
-const search = createSearch(result => {
-  matches = result.ids ? new Set(result.ids) : null;
-  searchError = result.error || '';
-  searchBusy = result.busy;
+const search = createSearch(showMatches);
+
+function showMatches({ hits, error = '', busy = false }) {
+  searchHits = hits;
+  matches = hits ? matchingIds(hits, hallId) : null;
+  searchError = error;
+  searchBusy = busy;
   renderResults();
-});
+  if (!busy && openWhenReady) {
+    openWhenReady = false;
+    if (hits?.length) openResult(hits[0]);
+  }
+}
 
 function readRoute() {
   const route = new URLSearchParams(location.hash.slice(1)).get('hala');
@@ -145,16 +157,30 @@ async function commit(next, message, { remember = true, replace = false, require
   return true;
 }
 
-function navigate(nextId = null, push = true) {
-  map.cancel(); closePanel(); clearSearch(false);
+function navigate(nextId = null, push = true, result = null) {
+  // Reuse the completed map search. Selecting a hall name opens its whole inventory.
+  const source = !hallId && nextId && matches?.has(nextId);
+  const target = source && (result ?? searchHits.find(hit => hit.hallId === nextId));
+  const rows = target?.hallId ? searchHits.filter(hit => hit.hallId === nextId) : null;
+  const restore = !nextId && hallId && mapQuery;
+  const remember = source ? { text: queryInput.value, regex: regexInput.checked } : null;
+  map.cancel(); closePanel();
+  if (!rows) clearSearch(false);
+  mapQuery = remember;
+  if (restore) {
+    queryInput.value = restore.text;
+    regexInput.checked = restore.regex;
+  }
   hallId = nextId && site.halls.some(hall => hall.id === nextId) ? nextId : null;
   mode = 'view'; selectedId = null;
   if (push) window.history.pushState(null, '', hallId ? `#hala=${encodeURIComponent(hallId)}` : location.pathname + location.search);
-  render();
-  byId('page-title').focus({ preventScroll: true });
+  render(rows);
+  if (rows) revealRow(target.id);
+  else byId('page-title').focus({ preventScroll: true });
 }
 
 function closePanel(restore = false) {
+  openWhenReady = false;
   if (!activePanel) return;
   const previous = activePanel;
   activePanel = null;
@@ -384,15 +410,51 @@ byId('import-file').addEventListener('change', async event => {
 });
 
 function clearSearch(refresh = true) {
-  queryInput.value = ''; matches = null; searchError = ''; searchBusy = false; search.cancel();
+  queryInput.value = ''; matches = null; searchHits = null; mapQuery = null;
+  openWhenReady = false; searchError = ''; searchBusy = false; search.cancel();
   if (refresh) renderResults();
 }
 function runSearch() {
+  openWhenReady = false;
   byId('search-hint').textContent = regexInput.checked ? 'Napríklad: vrt.*|Bohr.* · Bez rozlíšenia veľkosti písmen.' : 'Hľadá aj bez diakritiky. Napríklad „vrtacka“.';
-  search.search(recordsFor(site, hallId), queryInput.value, regexInput.checked);
+  const query = regexInput.checked ? queryInput.value : queryInput.value.trim();
+  search.search(query ? recordsFor(site, hallId) : [], query, regexInput.checked);
+}
+
+function revealRow(id) {
+  const row = byId(`item-${id}`);
+  if (!row) return;
+  byId('inventory-rows').querySelector('.search-target')?.classList.remove('search-target');
+  row.classList.add('search-target');
+  row.focus({ preventScroll: true });
+  (row.querySelector('mark') ?? row).scrollIntoView({ block: 'center', inline: 'nearest' });
+}
+
+function openResult(hit) {
+  if (!hallId) navigate(hit.hallId ?? hit.id, true, hit);
+  else {
+    closePanel();
+    revealRow(hit.id);
+  }
 }
 queryInput.addEventListener('input', runSearch);
 regexInput.addEventListener('change', runSearch);
+queryInput.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' || event.isComposing) return;
+  event.preventDefault();
+  if (searchBusy) openWhenReady = true;
+  else if (searchHits?.length) openResult(searchHits[0]);
+});
+byId('search-results').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button || !searchHits) return;
+  if (button.dataset.more) renderHitList(site.halls, searchHits, Number(button.dataset.more));
+  else openResult(searchHits[Number(button.dataset.result)]);
+});
+byId('show-results').addEventListener('click', () => {
+  if (searchHits?.length === 1) openResult(searchHits[0]);
+  else byId('search-toggle').click();
+});
 byId('clear-filter').addEventListener('click', () => clearSearch());
 
 function renderSelection() {
@@ -401,20 +463,44 @@ function renderSelection() {
 }
 function renderResults() {
   const hall = currentHall();
-  const query = queryInput.value;
+  const query = regexInput.checked ? queryInput.value : queryInput.value.trim();
   const filtered = values => matches ? values.filter(value => matches.has(value.id)) : values;
   const total = hall ? hall.items.length : site.halls.length;
   const count = matches ? matches.size : total;
   byId('search-error').textContent = searchError;
   byId('search-error').hidden = !searchError;
-  const status = searchBusy ? 'Vyhľadávam…' : searchError ? 'Oprav výraz a skús vyhľadávanie znova.' : query ? `Nájdené: ${count} z ${total}${hall ? ' riadkov' : ' hál'}` : hall ? 'Vyhľadáva v stĺpcoch SK, DE a poznámky.' : 'Hľadá názvy hál aj náradie v ich vnútri.';
+  let status = hall ? 'Vyhľadáva v stĺpcoch SK, DE a poznámky.' : 'Hľadá názvy hál aj náradie v ich vnútri.';
+  if (searchBusy) status = 'Vyhľadávam…';
+  else if (searchError) status = 'Oprav výraz a skús vyhľadávanie znova.';
+  else if (query && !count) status = 'Žiadne výsledky.';
+  else if (query) status = hall ? `Riadky: ${count} z ${total}` :
+    `Haly: ${count} z ${total} · Náradie: ${searchHits.filter(hit => hit.hallId).length}`;
   byId('search-status').textContent = status;
+  byId('search-hint').hidden = !!searchHits?.length;
+  renderHitList(site.halls, searchHits);
   byId('search-summary').hidden = !query;
-  byId('search-summary-text').textContent = status;
+  byId('search-summary-text').textContent = query ? `„${query}“ · ${status}` : status;
+  byId('show-results').hidden = !searchHits?.length;
+  byId('show-results').textContent = searchHits?.length === 1 ? 'Prejsť na výsledok' : 'Výsledky';
   if (hall) {
     const rows = filtered(hall.items);
     byId('inventory-count').textContent = `${rows.length} / ${hall.items.length} riadkov`;
-    byId('inventory-rows').innerHTML = rows.map(item => `<tr><td>${esc(item.sk)}${photoButton(item.photo, item.sk, item.id)}</td><td>${item.de ? esc(item.de) : '<span class="empty-value">—</span>'}</td><td><div class="notes-cell"><span class="notes-text">${item.notes ? esc(item.notes) : '<span class="empty-value">—</span>'}</span><div class="row-actions"><button class="icon-button" type="button" data-edit-item="${esc(item.id)}" aria-label="Upraviť ${esc(item.sk)}">${icon('edit')}</button><button class="icon-button delete-item" type="button" data-delete-item="${esc(item.id)}" aria-label="Odstrániť ${esc(item.sk)}">${icon('trash')}</button></div></div></td></tr>`).join('');
+    const byItem = new Map(searchHits?.map(hit => [hit.id, hit]));
+    byId('inventory-rows').innerHTML = rows.map(item => {
+      const hit = byItem.get(item.id);
+      const empty = '<span class="empty-value">—</span>';
+      return `<tr id="item-${esc(item.id)}" tabindex="-1">
+        <td>${markedText(item.sk, hit)}${photoButton(item.photo, item.sk, item.id)}</td>
+        <td>${item.de ? markedText(item.de, hit, 1) : empty}</td>
+        <td><div class="notes-cell">
+          <span class="notes-text">${item.notes ? markedText(item.notes, hit, 2) : empty}</span>
+          <div class="row-actions">
+            <button class="icon-button" type="button" data-edit-item="${esc(item.id)}" aria-label="Upraviť ${esc(item.sk)}">${icon('edit')}</button>
+            <button class="icon-button delete-item" type="button" data-delete-item="${esc(item.id)}" aria-label="Odstrániť ${esc(item.sk)}">${icon('trash')}</button>
+          </div>
+        </div></td>
+      </tr>`;
+    }).join('');
     byId('inventory-empty').hidden = rows.length > 0;
     byId('inventory-empty-title').textContent = query ? 'Žiadne zodpovedajúce náradie' : 'Zatiaľ je tu prázdno';
     byId('inventory-empty-text').textContent = query ? 'Zmeň výraz alebo zruš vyhľadávanie.' : 'Cez + pridaj prvý kus náradia.';
@@ -424,7 +510,7 @@ function renderResults() {
   }
 }
 
-function render() {
+function render(rows = null) {
   const hall = currentHall();
   document.title = `${hall?.name ?? site.name} · Tool Storage`;
   byId('page-title').textContent = hall?.name ?? site.name;
@@ -439,7 +525,9 @@ function render() {
   byId('mode-help').textContent = { view: 'Otvor halu kliknutím.', draw: 'Potiahni pôdorys. Shift vytvorí štvorec.', edit: 'Potiahni halu alebo jej pravý dolný roh.' }[mode];
   byId('finish-edit').hidden = mode === 'view';
   byId('undo-button').disabled = history.length === 0;
-  showStorageState(); renderSelection(); renderMenu(); runSearch();
+  showStorageState(); renderSelection(); renderMenu();
+  if (rows) showMatches({ hits: rows });
+  else runSearch();
 }
 
 function openItemPhoto(hall, item) {

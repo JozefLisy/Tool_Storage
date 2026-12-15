@@ -782,6 +782,7 @@ td:first-child {
 
 .search-summary {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -791,6 +792,76 @@ td:first-child {
   border-radius: 12px;
   font-size: 14px;
   color: #315b50;
+}
+
+#search-summary-text {
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
+}
+
+#show-results {
+  font-weight: 650;
+}
+
+#search-results {
+  margin: 8px -6px -6px;
+  padding: 4px;
+  max-height: min(34dvh, 310px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.search-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 12px;
+  background: #edf4f1;
+  color: var(--green);
+  text-align: left;
+  padding: 11px 12px;
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.search-result + .search-result {
+  margin-top: 6px;
+}
+
+.search-result .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.search-result small {
+  display: block;
+  color: #465f5c;
+  margin-top: 3px;
+}
+
+.search-result > span:last-child {
+  margin-left: auto;
+  font-size: 21px;
+}
+
+.search-result:hover,.search-result:focus-visible {
+  background: #dfede6;
+}
+
+.search-result mark,#inventory-rows mark {
+  background: #ffe198;
+  color: #372908;
+  border-radius: 3px;
+}
+
+#inventory-rows .search-target {
+  background: #edf6f1;
+  outline: 2px solid #367065;
+  outline-offset: -2px;
 }
 
 .floating-control {
@@ -1329,6 +1400,11 @@ dialog::backdrop {
 
   .search-summary {
     font-size: 13px;
+    gap: 2px 14px;
+  }
+
+  #search-summary-text {
+    flex-basis: 100%;
   }
 
   dialog {

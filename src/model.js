@@ -116,6 +116,13 @@ export function validateSite(data) {
 }
 
 export function recordsFor(site, hallId = null) {
-  if (hallId) return (site.halls.find(hall => hall.id === hallId)?.items ?? []).map(item => ({ id: item.id, fields: [item.sk, item.de, item.notes] }));
-  return site.halls.map(hall => ({ id: hall.id, fields: [hall.name, ...hall.items.flatMap(item => [item.sk, item.de, item.notes])] }));
+  const records = [];
+  for (const hall of site.halls) {
+    if (hallId && hall.id !== hallId) continue;
+    if (!hallId) records.push({ id: hall.id, fields: [hall.name] });
+    for (const item of hall.items) {
+      records.push({ id: item.id, hallId: hall.id, fields: [item.sk, item.de, item.notes] });
+    }
+  }
+  return records;
 }

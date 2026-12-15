@@ -4,7 +4,8 @@ import { rectangle, validRect, placementError, findSpace, validateSite, legacyDe
 import { makeBackup, readBackup } from './backup.js';
 import { photoSize } from './photos.js';
 import { photoButton } from './photo-dialog.js';
-import { matchRecords } from './search-core.js';
+import { matchRecords, matchingIds } from './search-core.js';
+import { markedText } from './search-results.js';
 
 test('drawing in either direction and constraining a square', () => {
   assert.deepEqual(rectangle({ x: 9, y: 12 }, { x: 2, y: 4 }), { x: 2, y: 4, w: 7, h: 8 });
@@ -44,20 +45,68 @@ test('plain and regex searches distinguish literal input, accents and invalid pa
     { id: '2', fields: ['Kliešte', 'Zange', 'Box 12'] },
     { id: '3', fields: ['Vrták', 'Bohrer', ''] },
   ];
-  assert.deepEqual(matchRecords(records, 'vrtacka'), ['1']);
-  assert.deepEqual(matchRecords(records, '^Aku|Zange$', true), ['1', '2']);
-  assert.deepEqual(matchRecords(records, 'bohr', true), ['1', '3']);
-  assert.deepEqual(matchRecords(records, 'A.2'), ['1']);
-  assert.deepEqual(matchRecords(records, '.*'), []);
+  const ids = (term, regex) => [...matchingIds(matchRecords(records, term, regex))];
+  assert.deepEqual(ids('vrtacka'), ['1']);
+  assert.deepEqual(ids('^Aku|Zange$', true), ['1', '2']);
+  assert.deepEqual(ids('bohr', true), ['1', '3']);
+  assert.deepEqual(ids('A.2'), ['1']);
+  assert.deepEqual(ids('.*'), []);
   assert.throws(() => matchRecords(records, '[', true), /Neplatný/);
   assert.throws(() => matchRecords(records, 'a'.repeat(201), true), /200/);
 });
 
 test('map search includes inventory while an open hall searches only its own rows', () => {
   const site = legacyDemoSite();
-  assert.deepEqual(matchRecords(recordsFor(site), 'Momentový'), [site.halls[0].id]);
+  assert.deepEqual([...matchingIds(matchRecords(recordsFor(site), 'Momentový'))], [site.halls[0].id]);
   assert.equal(matchRecords(recordsFor(site, site.halls[1].id), 'Momentový').length, 0);
   assert.equal(matchRecords(recordsFor(site, site.halls[0].id), 'Drehmoment', true).length, 1);
+});
+
+test('Fl on the map gives a destination in Hh, not only a hall count', () => {
+  const site = { halls: [
+    { id: 'g', name: 'Gg', items: [] },
+    { id: 'h', name: 'Hh', items: [
+      { id: 'fl', sk: 'Fl', de: 'Flach', notes: 'Fl' },
+      { id: 'other', sk: 'Kliešte', de: 'Zange', notes: 'Box 04' },
+    ] },
+  ] };
+  const hits = matchRecords(recordsFor(site), 'Fl');
+  assert.deepEqual(hits, [{ id: 'fl', hallId: 'h', field: 0, start: 0, end: 2 }]);
+  assert.deepEqual([...matchingIds(hits)], ['h']);
+  assert.deepEqual([...matchingIds(hits, 'h')], ['fl']);
+  assert.deepEqual(matchRecords(recordsFor(site, 'h'), 'Fl'), hits);
+  assert.deepEqual(matchRecords(recordsFor(site, 'g'), 'Fl'), []);
+  const [title] = matchRecords(recordsFor(site), 'Hh');
+  assert.equal(title.id, 'h');
+  assert.equal(title.hallId, undefined);
+});
+
+test('same names, multiple rows, German text and note regexes keep distinct destinations', () => {
+  const tool = id => ({ id, sk: 'Kladivo', de: 'Hammer', notes: 'Regál R-12' });
+  const site = { halls: [
+    { id: 'a', name: 'Kladivo', items: [tool('1'), tool('2')] },
+    { id: 'b', name: 'Dielňa', items: [tool('3')] },
+  ] };
+  const records = recordsFor(site);
+  const hits = matchRecords(records, 'Kladivo');
+  assert.equal(hits.length, 4);
+  assert.deepEqual([...matchingIds(hits)], ['a', 'b']);
+  assert.deepEqual(hits.map(hit => hit.id), ['a', '1', '2', '3']);
+  const notes = matchRecords(records, 'R-\\d+', true);
+  assert.deepEqual(notes.map(hit => [hit.hallId, hit.id]), [['a','1'], ['a','2'], ['b','3']]);
+  assert.equal(markedText('Regál R-12', notes[1], 2), 'Regál <mark>R-12</mark>');
+  assert.equal(matchRecords(records, '^Hammer$', true)[2].field, 1);
+});
+
+test('highlighting respects original accents and treats all text as text', () => {
+  const sk = '<b>Vr\u030Atac\u030Cka</b>';
+  const [hit] = matchRecords([{ id: 'tool', fields: [sk] }], 'vrtacka');
+  assert.equal(markedText(sk, hit), '&lt;b&gt;<mark>Vr\u030Atac\u030Cka</mark>&lt;/b&gt;');
+  const note = 'x'.repeat(100) + '<img>' + 'y'.repeat(100);
+  const [match] = matchRecords([{ id: 'x', fields: [note] }], '<img>');
+  assert.match(markedText(note, match, 0, true), /^…x{28}<mark>&lt;img&gt;<\/mark>y{48}…$/);
+  const [zero] = matchRecords([{ id: 'x', fields: [note] }], '^', true);
+  assert.doesNotMatch(markedText(note, zero), /<mark>|<img>/);
 });
 
 test('only the unchanged legacy seed is cleared; saved user data is preserved', () => {
