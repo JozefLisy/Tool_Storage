@@ -34,6 +34,16 @@ Vymazanie všetkých údajov nahradí iba údaje Tool Storage v tomto prehliada�
 
 Fotka sa spracuje v zariadení ako JPEG s dlhšou stranou najviac 1 600 px a veľkosťou najviac 2 MB. Náhľad zobrazuje výsledný JPEG. Aplikácia neposiela fotky na server.
 
+### Ak sa stará fotka nezobrazí
+
+Pri chybe náhľadu použi **Načítať znova**. Ak aplikácia pri otvorení nájde nečitateľné fotky v databáze, zobrazí ich počet nad mapou alebo zoznamom. Pri dotknutých položkách uvidíš **Fotka chýba**.
+
+1. Ponechaj si pôvodný súbor JSON so zálohou z obdobia, keď boli fotky čitateľné.
+2. V upozornení alebo cez **+** na mape vyber **Obnoviť iba chýbajúce fotky**. V nemčine má táto voľba názov **Nur fehlende Fotos wiederherstellen**.
+3. Vyber staršiu zálohu. Skontroluj počet zhôd a potvrď obnovenie. Aplikácia doplní fotky iba tam, kde načítanie z úložiska zlyhalo a zhoduje sa identifikátor položky. Zachová aktuálne záznamy aj čitateľné fotky. Pri čiastočnej zhode môžeš postup zopakovať s ďalšou zálohou.
+
+**Načítať zálohu** nahrádza celý areál vrátane novších zmien. Kým niektoré fotky chýbajú, nový export má v názve `-partial` a obsahuje iba dostupné fotky s označením chýbajúcich. Uchovaj si aj staršiu kompletnú zálohu.
+
 ## Čiarový kód
 
 1. V hale pridaj náradie cez **+** alebo otvor ceruzkou existujúci riadok.
@@ -69,7 +79,7 @@ Vyhľadávanie beží v samostatnom vlákne prehliadača. Neplatný výraz zobra
 
 Areál bez fotiek sa pôvodne ukladá do `localStorage` pod kľúčom `tool-storage.site.v1`. Pri prvom uložení fotky aplikácia zapíše celý areál s fotkami v jednej transakcii do IndexedDB (`tool-storage`, úložisko `sites`). Až po úspešnom zápise uloží do pôvodného kľúča odkaz na databázu. Ďalšie zmeny vrátane vymazania prebiehajú v tej istej databáze. V bežnom režime prehliadača údaje pretrvajú aj po jeho zatvorení alebo vypnutí zariadenia. Údaje zostávajú v konkrétnom prehliadači a na konkrétnej adrese; `localhost`, `127.0.0.1` a GitHub Pages majú samostatné úložiská. Vymazanie údajov webu ich odstráni; súkromné prehliadanie nie je vhodné na trvalú evidenciu. Synchronizácia medzi zariadeniami nie je implementovaná.
 
-**Stiahnuť zálohu** exportuje celý areál do JSON. **Načítať zálohu** overí formát, rozmery a kolízie a až po potvrdení nahradí aktuálne údaje. Export bez čiarových kódov zachová pôvodný formát bez fotiek (verzia 1) alebo s fotkami (verzia 2). Ak je aspoň pri jednej položke čiarový kód, export používa verziu 3 vrátane prípadných fotiek. Aplikácia načíta všetky tri verzie. Nastavenie jazyka zostáva v zariadení. Limit súboru pre export aj import je 128 MB. Prototyp podporuje najviac 150 hál a 2 000 riadkov na halu, ale dostupná kapacita úložiska prehliadača môže byť nižšia. Pri zlyhaní uloženia sa zobrazí upozornenie a zostáva možnosť exportu. Poškodené uložené údaje sa automaticky neprepisujú.
+**Stiahnuť zálohu** exportuje celý areál do JSON. **Načítať zálohu** overí formát, rozmery a kolízie a až po potvrdení nahradí aktuálne údaje. Export bez čiarových kódov zachová pôvodný formát bez fotiek (verzia 1) alebo s fotkami (verzia 2). Ak je aspoň pri jednej položke čiarový kód alebo označenie chýbajúcej fotky, export používa verziu 3 vrátane prípadných fotiek. Aplikácia načíta všetky tri verzie. Nastavenie jazyka zostáva v zariadení. Limit súboru pre export aj import je 128 MB. Prototyp podporuje najviac 150 hál a 2 000 riadkov na halu, ale dostupná kapacita úložiska prehliadača môže byť nižšia. Pri zlyhaní uloženia sa zobrazí upozornenie a zostáva možnosť exportu. Poškodené uložené údaje sa automaticky neprepisujú.
 
 ## Lokálne spustenie
 

@@ -7,6 +7,28 @@ export const LIMITS = Object.freeze({ halls: 150, items: 2000, name: 100, notes:
 export const MAX_PHOTO_BYTES = 2_000_000;
 export const itemName = item => item.de.trim() || item.sk;
 export const hasPhotos = site => site.halls.some(hall => hall.items.some(item => item.photo));
+export const missingPhotoCount = site => site.halls.reduce((count, hall) =>
+  count + hall.items.filter(item => item.photoMissing).length, 0);
+
+// Match stable IDs only. A matching name is insufficient, and an intentionally
+// removed photo is not eligible. The caller operates on an uncommitted copy.
+export function restoreMissingPhotos(site, backup) {
+  const photos = new Map();
+  for (const hall of backup.halls) {
+    for (const item of hall.items) if (item.photo) photos.set(item.id, item.photo);
+  }
+  let restored = 0;
+  for (const hall of site.halls) {
+    for (const item of hall.items) {
+      if (!item.photoMissing || item.photo || !photos.has(item.id)) continue;
+      item.photo = photos.get(item.id);
+      delete item.photoMissing;
+      restored++;
+    }
+  }
+  return restored;
+}
+
 export const id = () => globalThis.crypto?.randomUUID?.() ?? `id-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 export const clone = (value) => structuredClone(value);
 export const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
@@ -73,7 +95,7 @@ export function legacyDemoSite() {
 }
 
 export function removeUntouchedDemo(site) {
-  if (hasPhotos(site)) return site;
+  if (hasPhotos(site) || missingPhotoCount(site)) return site;
   const contents = value => JSON.stringify({
     name: value.name,
     halls: value.halls.map(hall => ({
@@ -120,7 +142,10 @@ export function validateSite(data) {
   // Rebuild only supported fields; imported JSON never supplies application settings or markup.
   return { version: 1, name: data.name, halls: data.halls.map(hall => ({
     id: hall.id, name: hall.name, x: hall.x, y: hall.y, w: hall.w, h: hall.h, color: hall.color,
-    items: hall.items.map(({ id, sk, de, notes, barcode, photo }) => ({ id, sk, de, notes, ...(barcode && { barcode }), ...(photo && { photo }) })),
+    items: hall.items.map(({ id, sk, de, notes, barcode, photo, photoMissing }) => ({
+      id, sk, de, notes, ...(barcode && { barcode }),
+      ...(photo ? { photo } : photoMissing === true && { photoMissing: true }),
+    })),
   })) };
 }
 

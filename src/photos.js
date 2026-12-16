@@ -50,9 +50,29 @@ export function encodePhoto(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(reader.error);
+    reader.onerror = reader.onabort = () => reject(reader.error);
     reader.readAsDataURL(blob);
   });
+}
+
+// The preview is a single, size-limited JPEG. Read its bytes directly so displaying
+// a stored photo doesn't depend on a working blob: URL for an IndexedDB file.
+export async function loadPhotoPreview(preview, photo, signal) {
+  async function display(src) {
+    if (signal.aborted) return;
+    preview.src = src;
+    await preview.decode();
+    if (!preview.naturalWidth || !preview.naturalHeight) throw new Error('Empty image');
+  }
+
+  try {
+    await display(await encodePhoto(photo));
+  } catch {
+    if (signal.aborted) return;
+    const url = URL.createObjectURL(photo);
+    signal.addEventListener('abort', () => URL.revokeObjectURL(url), { once: true });
+    await display(url);
+  }
 }
 
 export async function decodePhoto(value) {
@@ -63,10 +83,11 @@ export async function decodePhoto(value) {
     if (!raw.startsWith('\xff\xd8\xff') || raw.length > MAX_PHOTO_BYTES) throw new Error();
     const bytes = new Uint8Array(raw.length);
     for (let i = 0; i < bytes.length; i++) bytes[i] = raw.charCodeAt(i);
-    const jpeg = new Blob([bytes], { type: 'image/jpeg' });
-    return await withImage(jpeg, image => {
-      if (Math.max(image.naturalWidth, image.naturalHeight) > MAX_SIDE) throw new Error();
-      return jpeg;
-    });
+    const image = new Image();
+    image.src = value;
+    await image.decode();
+    if (!image.naturalWidth || !image.naturalHeight ||
+        Math.max(image.naturalWidth, image.naturalHeight) > MAX_SIDE) throw new Error();
+    return new Blob([bytes], { type: 'image/jpeg' });
   } catch { throw new Error(t('badPhotoBackup')); }
 }

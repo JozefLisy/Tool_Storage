@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { decodeBarcode } from './barcode.js';
 import { setLanguage, t } from './i18n.js';
-import { itemName, siteName, rectangle, validRect, placementError, findSpace, validateSite, legacyDemoSite, removeUntouchedDemo, emptySite, recordsFor } from './model.js';
+import { detachPhotos } from './storage.js';
+import { itemName, siteName, missingPhotoCount, restoreMissingPhotos, rectangle, validRect, placementError, findSpace, validateSite, legacyDemoSite, removeUntouchedDemo, emptySite, recordsFor } from './model.js';
 import { makeBackup, readBackup } from './backup.js';
-import { photoSize } from './photos.js';
+import { loadPhotoPreview, photoSize } from './photos.js';
 import { photoButton } from './photo-dialog.js';
 import { matchRecords, matchingIds } from './search-core.js';
 import { markedText } from './search-results.js';
@@ -172,6 +173,108 @@ test('photo survives edits and structured cloning, prevents seed cleanup and sta
   assert.match(photoButton(copy.photo, item.sk, item.id), /Foto anzeigen/);
   assert.match(photoButton(null, item.sk, item.id), /Fotografieren/);
   assert.doesNotMatch(photoButton(copy.photo, '<img>', 'a"b'), /<img|a"b|jpeg data/);
+});
+
+test('stored JPEG preview works without object URLs and a closed preview cannot replace the next photo', async context => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'FileReader');
+  context.after(() => {
+    if (descriptor) Object.defineProperty(globalThis, 'FileReader', descriptor);
+    else delete globalThis.FileReader;
+  });
+  const photo = new Blob(['jpeg'], { type: 'image/jpeg' });
+  const data = 'data:image/jpeg;base64,anBlZw==';
+  globalThis.FileReader = class {
+    readAsDataURL(blob) {
+      assert.equal(blob, photo);
+      this.result = data;
+      queueMicrotask(() => this.onload());
+    }
+  };
+  const create = context.mock.method(URL, 'createObjectURL', () => { throw new Error('URL unavailable'); });
+  const preview = { naturalWidth: 16, naturalHeight: 8, async decode() {} };
+  const first = new AbortController();
+  await loadPhotoPreview(preview, photo, first.signal);
+  assert.equal(preview.src, data);
+  const late = loadPhotoPreview(preview, photo, first.signal);
+  first.abort();
+  preview.src = 'next image';
+  await late;
+  assert.equal(preview.src, 'next image');
+  assert.equal(create.mock.callCount(), 0);
+});
+
+test('preview releases its alternative URL and rejects undecodable photos', async context => {
+  // Node has no FileReader. Force the read failure on runtimes that provide one too.
+  if (globalThis.FileReader) {
+    context.mock.method(FileReader.prototype, 'readAsDataURL', () => { throw new Error('read failed'); });
+  }
+  const revoke = context.mock.method(URL, 'revokeObjectURL');
+  const controller = new AbortController();
+  const photo = new Blob(['jpeg'], { type: 'image/jpeg' });
+  const preview = { naturalWidth: 1, naturalHeight: 1, async decode() {} };
+  await loadPhotoPreview(preview, photo, controller.signal);
+  assert.match(preview.src, /^blob:/);
+  controller.abort();
+  assert.equal(revoke.mock.calls[0].arguments[0], preview.src);
+
+  const corrupt = new AbortController();
+  preview.naturalWidth = 0;
+  await assert.rejects(loadPhotoPreview(preview, photo, corrupt.signal));
+  corrupt.abort();
+  assert.equal(revoke.mock.callCount(), 2);
+});
+
+test('database JPEGs get independent bytes before another item or an undo can overwrite the record', async () => {
+  const site = legacyDemoSite();
+  const [good, lost, broken] = site.halls[0].items;
+  const bytes = new Uint8Array([255, 216, 255, 65, 66]);
+  const original = new Blob([bytes], { type: 'image/jpeg' });
+  good.photo = original;
+  lost.photo = original.slice(0, original.size, original.type);
+  lost.photo.arrayBuffer = async () => { throw new DOMException('File missing', 'NotFoundError'); };
+  broken.photo = new Blob([], { type: 'image/jpeg' });
+  const result = await detachPhotos(site);
+  assert.notEqual(good.photo, original);
+  assert.deepEqual(new Uint8Array(await good.photo.arrayBuffer()), bytes);
+  assert.equal(missingPhotoCount(validateSite(result)), 2);
+  assert.equal(lost.photoMissing, true);
+  assert.equal(broken.photoMissing, true);
+  assert.ok(!('photo' in lost));
+  assert.equal(removeUntouchedDemo(result), result);
+});
+
+test('photo recovery matches only unreadable entries by ID and retains newer data', async () => {
+  const original = legacyDemoSite();
+  const current = structuredClone(original);
+  const [missing, working, removed] = current.halls[0].items;
+  missing.photoMissing = true;
+  missing.de = 'Neuer Name';
+  missing.barcode = '0002';
+  missing.notes = 'New notes';
+  working.photo = new Blob(['new'], { type: 'image/jpeg' });
+  for (const item of original.halls[0].items) item.photo = new Blob(['old'], { type: 'image/jpeg' });
+  const wrongIds = legacyDemoSite();
+  wrongIds.halls[0].items[0].photo = original.halls[0].items[0].photo;
+  assert.equal(restoreMissingPhotos(current, wrongIds), 0);
+  assert.equal(restoreMissingPhotos(current, original), 1);
+  assert.equal(restoreMissingPhotos(current, original), 0);
+  assert.equal(await missing.photo.text(), 'old');
+  assert.equal(await working.photo.text(), 'new');
+  assert.equal(removed.photo, undefined);
+  assert.deepEqual([missing.de, missing.barcode, missing.notes], ['Neuer Name', '0002', 'New notes']);
+  assert.equal(missingPhotoCount(current), 0);
+});
+
+test('incomplete backups retain recovery markers until a replacement is saved', async () => {
+  const site = legacyDemoSite();
+  site.halls[0].items[0].photoMissing = true;
+  const file = await makeBackup(site);
+  assert.equal(JSON.parse(await file.text()).version, 3);
+  const restored = await readBackup(file);
+  assert.equal(missingPhotoCount(restored), 1);
+  assert.equal(removeUntouchedDemo(restored), restored);
+  restored.halls[0].items[0].photo = new Blob(['replacement'], { type: 'image/jpeg' });
+  assert.equal(missingPhotoCount(validateSite(restored)), 0);
 });
 
 test('invalid photos and invalid photo backups are rejected', async () => {

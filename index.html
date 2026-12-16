@@ -35,6 +35,11 @@
 
     <main class="workspace">
       <div class="notice" id="storage-error" role="alert" hidden></div>
+      <div class="notice" id="missing-photos" hidden>
+        <span id="missing-count" role="status"></span>
+        <button type="button" class="text-button" id="recover-photos" data-i18n="recoverPhotos">Nur fehlende Fotos wiederherstellen</button>
+        <input id="photo-backup" type="file" accept="application/json,.json" hidden />
+      </div>
       <div class="page-heading">
         <div><button class="back-button" id="back-button" type="button" hidden data-i18n="back">Zurück zum Lageplan</button><p class="eyebrow" id="page-eyebrow">LAGEPLAN</p><h1 id="page-title" tabindex="-1">Mein Gelände</h1><p class="page-description" id="page-description">Wähle eine Halle, um ihren Inhalt zu sehen.</p></div>
         <div class="stats" id="stats"></div>
@@ -102,6 +107,7 @@
       <p class="field-hint" id="photo-caption" role="status"></p>
       <p class="form-error" id="photo-error" role="alert" hidden></p>
       <div class="dialog-actions photo-actions">
+        <button type="button" class="secondary" id="photo-retry" data-i18n="retryPhoto" hidden>Erneut laden</button>
         <button type="button" class="secondary icon-text" id="photo-take"><svg class="icon" aria-hidden="true"><use href="#i-camera" /></svg><span id="photo-take-label">Fotografieren</span></button>
         <button type="button" class="primary" id="photo-save" hidden>Foto speichern</button>
       </div>

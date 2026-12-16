@@ -1114,6 +1114,26 @@ th:first-child .language {
   border-radius: 10px;
 }
 
+.photo-missing {
+  display: block;
+  margin-top: 6px;
+  color: #983d32;
+}
+
+#missing-photos {
+  background: #fff6df;
+  color: #714908;
+}
+
+#recover-photos {
+  display: block;
+  text-align: left;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  text-decoration: underline;
+}
+
 .notice {
   margin-bottom: 18px;
 }

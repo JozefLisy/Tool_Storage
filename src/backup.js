@@ -1,5 +1,5 @@
 import { t } from './i18n.js';
-import { clone, hasPhotos, validateSite } from './model.js';
+import { clone, hasPhotos, missingPhotoCount, validateSite } from './model.js';
 import { decodePhoto, encodePhoto } from './photos.js';
 
 const MAX_BACKUP_BYTES = 128_000_000;
@@ -19,7 +19,7 @@ export async function makeBackup(site) {
       }
     }
   }
-  if (data.halls.some(hall => hall.items.some(item => item.barcode))) data.version = 3;
+  if (missingPhotoCount(data) || data.halls.some(hall => hall.items.some(item => item.barcode))) data.version = 3;
   const file = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   if (file.size > MAX_BACKUP_BYTES) throw new Error(t('tooLarge'));
   return file;

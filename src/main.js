@@ -2,7 +2,7 @@ import { barcodeField, bindBarcodeField } from './barcode-field.js';
 import { t, LANGUAGE_KEY, language, setLanguage, translatePage } from './i18n.js';
 import './style.css';
 import { registerSW } from 'virtual:pwa-register';
-import { GRID, COLORS, STORAGE_KEY, LIMITS, id, clone, emptySite, removeUntouchedDemo, validateSite, placementError, findSpace, recordsFor, hasPhotos, itemName, siteName } from './model.js';
+import { GRID, COLORS, STORAGE_KEY, LIMITS, id, clone, emptySite, removeUntouchedDemo, validateSite, placementError, findSpace, recordsFor, hasPhotos, itemName, siteName, missingPhotoCount, restoreMissingPhotos } from './model.js';
 import { DATABASE_MARKER, readDatabase, persistSite } from './storage.js';
 import { makeBackup, readBackup } from './backup.js';
 import { createPhotoDialog, photoButton } from './photo-dialog.js';
@@ -128,6 +128,9 @@ function showStorageState() {
   byId('save-status').classList.toggle('is-error', !saved || storageLocked);
   byId('storage-error').textContent = loadError ? t(loadError) : '';
   byId('storage-error').hidden = !loadError;
+  const missing = missingPhotoCount(site);
+  byId('missing-photos').hidden = !missing;
+  byId('missing-count').textContent = missing ? t('missingPhotos', missing) : '';
 }
 
 async function commit(next, message, { remember = true, replace = false, requirePersist = false } = {}) {
@@ -136,10 +139,10 @@ async function commit(next, message, { remember = true, replace = false, require
   const validated = validateSite(next);
   saving = true;
   try {
-    await persistSite(validated);
+    await persistSite(validated, { replace });
     saved = true; loadError = '';
   } catch {
-    if (requirePersist || replace || hasPhotos(site) || hasPhotos(validated)) {
+    if (requirePersist || replace || hasPhotos(site) || hasPhotos(validated) || missingPhotoCount(site)) {
       toast(t('saveFailed'));
       return false;
     }
@@ -234,6 +237,7 @@ function renderMenu() {
     '<div class="menu-separator"></div>',
     menuOption('rename-site', t('renameSite'), siteName(site), 'edit'),
     menuOption('export', t('download'), t('downloadInfo'), 'save'),
+    ...(missingPhotoCount(site) ? [menuOption('recover-photos', t('recoverPhotos'), t('recoverInfo'), 'photo')] : []),
     menuOption('import', t('restore'), t('restoreInfo'), 'box'),
     '<div class="menu-separator"></div>',
     menuOption('clear-data', t('clear'), t('clearInfo'), 'trash', true),
@@ -276,6 +280,7 @@ byId('action-content').addEventListener('click', event => {
     'add-item': () => openItemEditor(),
     'rename-site': () => openEditor({ kind: 'site' }, t('siteName'), field('name', t('siteName'), siteName(site), { required: true })),
     export: exportBackup,
+    'recover-photos': choosePhotoBackup,
     import: () => { byId('import-file').value = ''; byId('import-file').click(); },
     'clear-data': () => confirmChange(t('clearTitle'), t('clearMessage'), t('clear'), async () => {
       if (await commit(emptySite(), t('cleared'), { replace: true, requirePersist: true })) {
@@ -420,10 +425,28 @@ async function exportBackup() {
       new Blob([invalidStoredData], { type: 'application/json' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `tool-storage-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = `tool-storage-${new Date().toISOString().slice(0, 10)}${missingPhotoCount(site) ? '-partial' : ''}.json`;
     link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   } catch (error) { toast(error.message || t('backupFailed')); }
 }
+function choosePhotoBackup() {
+  byId('photo-backup').value = '';
+  byId('photo-backup').click();
+}
+byId('recover-photos').addEventListener('click', choosePhotoBackup);
+byId('photo-backup').addEventListener('change', async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    const backup = await readBackup(file);
+    const next = clone(site);
+    const count = restoreMissingPhotos(next, backup);
+    if (!count) { toast(t('noMatchingPhotos')); return; }
+    confirmChange(t('recoverTitle'), t('recoverMessage', count, missingPhotoCount(site)),
+      t('recoverPhotos'), () => commit(next, t('photosRestored', count), { requirePersist: true }));
+  } catch (error) { toast(error instanceof SyntaxError ? t('invalidBackup') : error.message); }
+});
+
 byId('import-file').addEventListener('change', async event => {
   const file = event.target.files?.[0];
   if (!file) return;
@@ -520,7 +543,9 @@ function renderResults() {
         ? `<span class="item-barcode" aria-label="${t('barcode')}">${icon('barcode')}<bdi>${markedText(item.barcode, hit, 3)}</bdi></span>`
         : '';
       return `<tr id="item-${esc(item.id)}" tabindex="-1">
-        <td><span lang="de">${item.de.trim() ? markedText(item.de, hit) : empty}</span>${code}${photoButton(item.photo, name, item.id)}</td>
+        <td><span lang="de">${item.de.trim() ? markedText(item.de, hit) : empty}</span>${code}
+          ${item.photoMissing ? `<small class="photo-missing">${t('missingPhoto')}</small>` : ''}
+          ${photoButton(item.photo, name, item.id)}</td>
         <td lang="sk">${markedText(item.sk, hit, 1)}</td>
         <td><div class="notes-cell">
           <span class="notes-text">${item.notes ? markedText(item.notes, hit, 2) : empty}</span>
