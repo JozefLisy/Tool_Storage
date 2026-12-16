@@ -1,8 +1,11 @@
+import { t } from './i18n.js';
+
 export const GRID = Object.freeze({ cols: 40, rows: 28, cell: 25 });
 export const COLORS = Object.freeze(['sage', 'sand', 'blue', 'rose']);
 export const STORAGE_KEY = 'tool-storage.site.v1';
-export const LIMITS = Object.freeze({ halls: 150, items: 2000, name: 100, notes: 2000 });
+export const LIMITS = Object.freeze({ halls: 150, items: 2000, name: 100, notes: 2000, barcode: 128 });
 export const MAX_PHOTO_BYTES = 2_000_000;
+export const itemName = item => item.de.trim() || item.sk;
 export const hasPhotos = site => site.halls.some(hall => hall.items.some(item => item.photo));
 export const id = () => globalThis.crypto?.randomUUID?.() ?? `id-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 export const clone = (value) => structuredClone(value);
@@ -30,8 +33,8 @@ export function validRect(rect) {
 }
 
 export function placementError(rect, halls, exceptId) {
-  if (!validRect(rect)) return 'Hala musí mať aspoň 2 × 2 políčka a zostať v hraniciach mapy.';
-  if (halls.some(hall => (exceptId === undefined || hall.id !== exceptId) && overlaps(rect, hall))) return 'Hala sa prekrýva s inou halou. Zvoľ voľné miesto.';
+  if (!validRect(rect)) return t('invalidRect');
+  if (halls.some(hall => (exceptId === undefined || hall.id !== exceptId) && overlaps(rect, hall))) return t('collision');
   return '';
 }
 
@@ -45,7 +48,9 @@ export function findSpace(halls, w = 8, h = 6) {
   return null;
 }
 
-export function emptySite() { return { version: 1, name: 'Môj areál', halls: [] }; }
+const DEFAULT_SITE = 'Môj areál';
+export function emptySite() { return { version: 1, name: DEFAULT_SITE, halls: [] }; }
+export function siteName(site) { return site.name === DEFAULT_SITE ? t('defaultSite') : site.name; }
 
 // Retained only to recognize the untouched seed from the first prototype.
 export function legacyDemoSite() {
@@ -73,7 +78,7 @@ export function removeUntouchedDemo(site) {
     name: value.name,
     halls: value.halls.map(hall => ({
       name: hall.name, x: hall.x, y: hall.y, w: hall.w, h: hall.h, color: hall.color,
-      items: hall.items.map(item => ({ sk: item.sk, de: item.de, notes: item.notes })),
+      items: hall.items.map(item => ({ sk: item.sk, de: item.de, notes: item.notes, barcode: item.barcode })),
     })),
   });
   // IDs were random in the old seed. Every other field must match exactly;
@@ -84,34 +89,38 @@ export function removeUntouchedDemo(site) {
 export function validateSite(data) {
   const text = (value, max, required = false) => typeof value === 'string' && value.length <= max && (!required || value.trim().length > 0);
   if (!data || data.version !== 1 || !text(data.name, LIMITS.name, true) || !Array.isArray(data.halls) || data.halls.length > LIMITS.halls) {
-    throw new Error('Údaje areálu majú nepodporovaný alebo poškodený formát.');
+    throw new Error(t('invalidSite'));
   }
   const ids = new Set();
   const unique = value => {
-    if (!text(value, 100, true) || ids.has(value)) throw new Error('Údaje obsahujú neplatný alebo duplicitný identifikátor.');
+    if (!text(value, 100, true) || ids.has(value)) throw new Error(t('invalidId'));
     ids.add(value);
   };
   for (const hall of data.halls) {
     if (!hall || !validRect(hall) || !text(hall.name, LIMITS.name, true) || !COLORS.includes(hall.color) || !Array.isArray(hall.items) || hall.items.length > LIMITS.items) {
-      throw new Error('Niektorá hala má neplatné údaje.');
+      throw new Error(t('invalidHall'));
     }
     unique(hall.id);
+    // Legacy records may lack a German translation. The editor requires both names on save.
     for (const item of hall.items) {
-      if (!item || !text(item.sk, LIMITS.name, true) || !text(item.de, LIMITS.name) || !text(item.notes, LIMITS.notes)) throw new Error('Niektorý riadok náradia má neplatné údaje.');
+      if (!item || !text(item.sk, LIMITS.name, true) || !text(item.de, LIMITS.name) || !text(item.notes, LIMITS.notes)) throw new Error(t('invalidItem'));
+      if (item.barcode !== undefined && (!text(item.barcode, LIMITS.barcode) || /[\r\n]/.test(item.barcode))) {
+        throw new Error(t('invalidCode'));
+      }
       unique(item.id);
       if (item.photo !== undefined && (!(item.photo instanceof Blob) || item.photo.type !== 'image/jpeg' ||
           !item.photo.size || item.photo.size > MAX_PHOTO_BYTES)) {
-        throw new Error('Fotka náradia má neplatný formát alebo veľkosť.');
+        throw new Error(t('invalidPhoto'));
       }
     }
   }
   for (let i = 0; i < data.halls.length; i++) {
-    if (data.halls.slice(i + 1).some(other => overlaps(data.halls[i], other))) throw new Error('Haly v údajoch sa prekrývajú.');
+    if (data.halls.slice(i + 1).some(other => overlaps(data.halls[i], other))) throw new Error(t('overlap'));
   }
   // Rebuild only supported fields; imported JSON never supplies application settings or markup.
   return { version: 1, name: data.name, halls: data.halls.map(hall => ({
     id: hall.id, name: hall.name, x: hall.x, y: hall.y, w: hall.w, h: hall.h, color: hall.color,
-    items: hall.items.map(({ id, sk, de, notes, photo }) => ({ id, sk, de, notes, ...(photo && { photo }) })),
+    items: hall.items.map(({ id, sk, de, notes, barcode, photo }) => ({ id, sk, de, notes, ...(barcode && { barcode }), ...(photo && { photo }) })),
   })) };
 }
 
@@ -121,7 +130,9 @@ export function recordsFor(site, hallId = null) {
     if (hallId && hall.id !== hallId) continue;
     if (!hallId) records.push({ id: hall.id, fields: [hall.name] });
     for (const item of hall.items) {
-      records.push({ id: item.id, hallId: hall.id, fields: [item.sk, item.de, item.notes] });
+      const fields = [item.de, item.sk, item.notes];
+      if (item.barcode) fields.push(item.barcode);
+      records.push({ id: item.id, hallId: hall.id, fields });
     }
   }
   return records;

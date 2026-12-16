@@ -20,12 +20,12 @@ function literalRange(text, needle) {
 }
 
 export function matchRecords(records, query, regex = false) {
-  if (query.length > 200) throw new Error('Vyhľadávací výraz môže mať najviac 200 znakov.');
+  if (query.length > 200) throw new Error('queryTooLong');
   let find;
   if (regex) {
     let pattern;
     try { pattern = new RegExp(query, 'iu'); }
-    catch { throw new Error('Neplatný regulárny výraz. Skontroluj zátvorky a špeciálne znaky.'); }
+    catch { throw new Error('invalidRegex'); }
     find = value => {
       const match = pattern.exec(value);
       return match && { start: match.index, end: match.index + match[0].length };

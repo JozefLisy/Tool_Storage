@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { GRID, clamp, rectangle, placementError } from './model.js';
 import { byId, esc } from './ui.js';
 
@@ -41,10 +42,10 @@ export function createMap({ getState, onCreate, onMove, onSelect, onOpen, onMess
       const label = compact ? `<text class="hall-name" x="${x + w / 2}" y="${y + h / 2 + 8}" text-anchor="middle">${index + 1}</text>` : `
         <text class="hall-number" x="${x + 18}" y="${y + 28}">HALA ${String(index + 1).padStart(2, '0')}</text>
         <text class="hall-name" x="${x + 18}" y="${y + 65}">${lines.map((line, i) => `<tspan x="${x + 18}" dy="${i ? 29 : 0}">${esc(line)}</tspan>`).join('')}</text>
-        ${h > 150 ? `<text class="hall-count" x="${x + 18}" y="${y + h - 40}">Náradie: ${hall.items.length}</text>` : ''}
-        <text class="hall-dimensions" x="${x + 18}" y="${y + h - 18}">${rect.w} × ${rect.h} políčok</text>`;
-      return `<g class="hall ${hall.color}${selected ? ' is-selected' : ''}${dimmed ? ' is-dimmed' : ''}" data-hall="${esc(hall.id)}" role="button" tabindex="0" aria-label="${esc(hall.name)}, náradie: ${hall.items.length}. Otvoriť halu.">
-        <title>${esc(hall.name)} · ${rect.w} × ${rect.h} · náradie: ${hall.items.length}</title>
+        ${h > 150 ? `<text class="hall-count" x="${x + 18}" y="${y + h - 40}">${t('tools')} ${hall.items.length}</text>` : ''}
+        <text class="hall-dimensions" x="${x + 18}" y="${y + h - 18}">${rect.w} × ${rect.h} ${t('cells')}</text>`;
+      return `<g class="hall ${hall.color}${selected ? ' is-selected' : ''}${dimmed ? ' is-dimmed' : ''}" data-hall="${esc(hall.id)}" role="button" tabindex="0" aria-label="${esc(hall.name)}, ${t('tools')} ${hall.items.length}. ${t('openHall')}.">
+        <title>${esc(hall.name)} · ${rect.w} × ${rect.h} · ${t('tools')} ${hall.items.length}</title>
         <rect class="hall-body" x="${x}" y="${y}" width="${w}" height="${h}" rx="9" />
         ${label}
         ${selected ? `<rect class="resize-handle" data-resize="true" x="${x + w - 12}" y="${y + h - 12}" width="20" height="20" rx="5" aria-hidden="true" />` : ''}

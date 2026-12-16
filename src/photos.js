@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { MAX_PHOTO_BYTES } from './model.js';
 
 const MAX_SIDE = 1600;
@@ -18,9 +19,9 @@ async function withImage(blob, action) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-export function preparePhoto(file) {
+export function withPhotoCanvas(file, action) {
   if (!file.size || !file.type.startsWith('image/') || file.type === 'image/svg+xml') {
-    throw new Error('Vyber fotku z fotoaparátu alebo obrázok JPEG či PNG.');
+    throw new Error(t('pickPhoto'));
   }
   return withImage(file, async image => {
     const canvas = document.createElement('canvas');
@@ -30,12 +31,18 @@ export function preparePhoto(file) {
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-      for (const quality of [.84, .68, .5]) {
-        const jpeg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
-        if (jpeg?.size && jpeg.size <= MAX_PHOTO_BYTES) return jpeg;
-      }
-      throw new Error('Fotku sa nepodarilo zmenšiť.');
+      return await action(canvas);
     } finally { canvas.width = canvas.height = 0; }
+  });
+}
+
+export function preparePhoto(file) {
+  return withPhotoCanvas(file, async canvas => {
+    for (const quality of [.84, .68, .5]) {
+      const jpeg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+      if (jpeg?.size && jpeg.size <= MAX_PHOTO_BYTES) return jpeg;
+    }
+    throw new Error(t('resizeFailed'));
   });
 }
 
@@ -61,5 +68,5 @@ export async function decodePhoto(value) {
       if (Math.max(image.naturalWidth, image.naturalHeight) > MAX_SIDE) throw new Error();
       return jpeg;
     });
-  } catch { throw new Error('Záloha obsahuje poškodenú alebo nepodporovanú fotku.'); }
+  } catch { throw new Error(t('badPhotoBackup')); }
 }

@@ -1,11 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rectangle, validRect, placementError, findSpace, validateSite, legacyDemoSite, removeUntouchedDemo, emptySite, recordsFor } from './model.js';
+import { decodeBarcode } from './barcode.js';
+import { setLanguage, t } from './i18n.js';
+import { itemName, siteName, rectangle, validRect, placementError, findSpace, validateSite, legacyDemoSite, removeUntouchedDemo, emptySite, recordsFor } from './model.js';
 import { makeBackup, readBackup } from './backup.js';
 import { photoSize } from './photos.js';
 import { photoButton } from './photo-dialog.js';
 import { matchRecords, matchingIds } from './search-core.js';
 import { markedText } from './search-results.js';
+
+test('German is the default UI language and switching does not change inventory names', () => {
+  const site = emptySite();
+  const item = { sk: 'Kliešte', de: 'Zange' };
+  assert.equal(t('searchTitle'), 'Suche');
+  assert.equal(siteName(site), 'Mein Gelände');
+  assert.equal(itemName(item), 'Zange');
+  setLanguage('sk');
+  assert.equal(t('searchTitle'), 'Vyhľadávanie');
+  assert.equal(siteName(site), 'Môj areál');
+  assert.equal(itemName(item), 'Zange');
+  assert.equal(itemName({ ...item, de: '' }), 'Kliešte');
+  assert.equal(siteName({ name: 'Hh' }), 'Hh');
+  setLanguage('de');
+});
 
 test('drawing in either direction and constraining a square', () => {
   assert.deepEqual(rectangle({ x: 9, y: 12 }, { x: 2, y: 4 }), { x: 2, y: 4, w: 7, h: 8 });
@@ -28,7 +45,7 @@ test('persisted data survives round-trip and rejects malformed or duplicated dat
   assert.deepEqual(validateSite(emptySite()), emptySite());
   const duplicate = structuredClone(site);
   duplicate.halls[1].items[0].id = duplicate.halls[0].items[0].id;
-  assert.throws(() => validateSite(duplicate), /identifikátor/);
+  assert.throws(() => validateSite(duplicate), /Kennung/);
   const invalid = structuredClone(site);
   invalid.halls[0].w = -3;
   assert.throws(() => validateSite(invalid));
@@ -36,7 +53,7 @@ test('persisted data survives round-trip and rejects malformed or duplicated dat
   const overlap = structuredClone(site);
   overlap.halls[1].x = overlap.halls[0].x;
   overlap.halls[1].y = overlap.halls[0].y;
-  assert.throws(() => validateSite(overlap), /prekrývajú/);
+  assert.throws(() => validateSite(overlap), /überschneiden/);
 });
 
 test('plain and regex searches distinguish literal input, accents and invalid patterns', () => {
@@ -51,8 +68,8 @@ test('plain and regex searches distinguish literal input, accents and invalid pa
   assert.deepEqual(ids('bohr', true), ['1', '3']);
   assert.deepEqual(ids('A.2'), ['1']);
   assert.deepEqual(ids('.*'), []);
-  assert.throws(() => matchRecords(records, '[', true), /Neplatný/);
-  assert.throws(() => matchRecords(records, 'a'.repeat(201), true), /200/);
+  assert.throws(() => matchRecords(records, '[', true), /invalidRegex/);
+  assert.throws(() => matchRecords(records, 'a'.repeat(201), true), /queryTooLong/);
 });
 
 test('map search includes inventory while an open hall searches only its own rows', () => {
@@ -95,7 +112,7 @@ test('same names, multiple rows, German text and note regexes keep distinct dest
   const notes = matchRecords(records, 'R-\\d+', true);
   assert.deepEqual(notes.map(hit => [hit.hallId, hit.id]), [['a','1'], ['a','2'], ['b','3']]);
   assert.equal(markedText('Regál R-12', notes[1], 2), 'Regál <mark>R-12</mark>');
-  assert.equal(matchRecords(records, '^Hammer$', true)[2].field, 1);
+  assert.equal(matchRecords(records, '^Hammer$', true)[2].field, 0);
 });
 
 test('highlighting respects original accents and treats all text as text', () => {
@@ -123,6 +140,7 @@ test('only the unchanged legacy seed is cleared; saved user data is preserved', 
     site => { site.halls[0].items[0].notes = 'Moja poznámka'; },
     site => { site.halls[0].items[0].sk = 'Moje náradie'; },
     site => { site.halls[0].items[0].de = 'Mein Werkzeug'; },
+    site => { site.halls[0].items[0].barcode = '0001'; },
     site => { site.halls[0].items.push({ id: 'my-tool', sk: 'Moje náradie', de: '', notes: '' }); },
     site => { site.halls.push({ id: 'my-hall', name: 'Moja hala', x: 0, y: 0, w: 2, h: 2, color: 'sage', items: [] }); },
     site => { site.halls.pop(); },
@@ -150,9 +168,9 @@ test('photo survives edits and structured cloning, prevents seed cleanup and sta
   const copy = restored.halls[0].items[0];
   assert.equal(await copy.photo.text(), 'jpeg data');
   assert.deepEqual(recordsFor(restored), before);
-  assert.deepEqual(recordsFor(restored, site.halls[0].id)[0].fields, [item.sk, item.de, item.notes]);
-  assert.match(photoButton(copy.photo, item.sk, item.id), /Zobraziť fotku/);
-  assert.match(photoButton(null, item.sk, item.id), /Odfotiť/);
+  assert.deepEqual(recordsFor(restored, site.halls[0].id)[0].fields, [item.de, item.sk, item.notes]);
+  assert.match(photoButton(copy.photo, item.sk, item.id), /Foto anzeigen/);
+  assert.match(photoButton(null, item.sk, item.id), /Fotografieren/);
   assert.doesNotMatch(photoButton(copy.photo, '<img>', 'a"b'), /<img|a"b|jpeg data/);
 });
 
@@ -162,12 +180,12 @@ test('invalid photos and invalid photo backups are rejected', async () => {
   for (const invalid of ['https://example.com/a.jpg', {}, null, new Blob([], { type: 'image/jpeg' }),
     new Blob(['not a JPEG'], { type: 'text/html' }), new Blob([new Uint8Array(2_000_001)], { type: 'image/jpeg' })]) {
     item.photo = invalid;
-    assert.throws(() => validateSite(site), /Fotka/);
+    assert.throws(() => validateSite(site), /Werkzeugfoto/);
   }
   for (const invalid of ['https://example.com/a.jpg', 'data:image/svg+xml;base64,QQ==', 'data:image/jpeg;base64,QQ==']) {
     item.photo = invalid;
     const file = new Blob([JSON.stringify({ ...site, version: 2 })]);
-    await assert.rejects(readBackup(file), /fotku/);
+    await assert.rejects(readBackup(file), /Foto/);
   }
 });
 
@@ -176,4 +194,61 @@ test('existing version 1 JSON backups still round-trip without photos', async ()
   const file = await makeBackup(site);
   assert.deepEqual(JSON.parse(await file.text()), site);
   assert.deepEqual(await readBackup(file), site);
+});
+
+test('a barcode preserves leading zeros in storage, backups, search, highlighting and removal', async () => {
+  const site = legacyDemoSite();
+  const hall = site.halls[0];
+  const item = hall.items[0];
+  item.barcode = '00123-A';
+  const restored = validateSite(JSON.parse(JSON.stringify(site)));
+  const file = await makeBackup(restored);
+  assert.equal(JSON.parse(await file.text()).version, 3);
+  assert.deepEqual(await readBackup(file), site);
+  const hits = matchRecords(recordsFor(restored), '00123');
+  assert.deepEqual(hits, [{ id: item.id, hallId: hall.id, field: 3, start: 0, end: 5 }]);
+  assert.deepEqual(matchRecords(recordsFor(site, hall.id), '^00[0-9]{3}', true), hits);
+  assert.equal(markedText(item.barcode, hits[0], 3), '<mark>00123</mark>-A');
+  assert.deepEqual(matchRecords(recordsFor(site, site.halls[1].id), '00123'), []);
+  item.barcode = '';
+  assert.ok(!('barcode' in validateSite(site).halls[0].items[0]));
+  for (const invalid of [42, {}, '1\n2', 'A'.repeat(129)]) {
+    item.barcode = invalid;
+    assert.throws(() => validateSite(site));
+  }
+});
+
+test('legacy SK-only rows remain readable in both older backup versions', async () => {
+  const site = legacyDemoSite();
+  site.halls[0].items[0].de = '';
+  for (const version of [1, 2]) {
+    const file = new Blob([JSON.stringify({ ...site, version })]);
+    assert.deepEqual(await readBackup(file), site);
+  }
+});
+
+function checkLabel(pattern, expected) {
+  const width = (pattern.length + 24) * 4, height = 80;
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  const rotated = data.slice();
+  assert.equal(decodeBarcode({ data, width, height }), '');
+  for (let x = 0; x < width; x++) {
+    if (pattern[Math.floor(x / 4) - 12] !== '1') continue;
+    for (let y = 0; y < height; y++) {
+      const offset = (y * width + x) * 4;
+      const vertical = (x * height + y) * 4;
+      data.fill(0, offset, offset + 3);
+      rotated.fill(0, vertical, vertical + 3);
+    }
+  }
+  assert.equal(decodeBarcode({ data, width, height }), expected);
+  assert.equal(decodeBarcode({ data: rotated, width: height, height: width }), expected);
+}
+
+test('reads EAN-8 and Code 128 in both orientations and rejects blank images', () => {
+  checkLabel(['101', '0001011', '0101111', '0111101', '0110111', '01010',
+    '1001110', '1110010', '1000100', '1011100', '101'].join(''), '96385074');
+  // Code 128 B: start, A, B, C, checksum 1, stop.
+  const widths = ['211214', '111323', '131123', '131321', '222122', '2331112'].join('');
+  checkLabel([...widths].map((n, i) => (i % 2 ? '0' : '1').repeat(Number(n))).join(''), 'ABC');
 });

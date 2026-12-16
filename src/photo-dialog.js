@@ -1,9 +1,10 @@
+import { t } from './i18n.js';
 import { byId, esc, icon } from './ui.js';
 import { preparePhoto } from './photos.js';
 
 export function photoButton(photo, name, itemId) {
-  const action = photo ? 'Zobraziť fotku' : 'Odfotiť';
-  const label = photo ? '<span class="photo-long">Zobraziť fotku</span><span class="photo-short">Fotka</span>' : action;
+  const action = photo ? t('showPhoto') : t('takePhoto');
+  const label = photo ? `<span class="photo-long">${action}</span><span class="photo-short">${t('photo')}</span>` : action;
   const target = itemId ? `data-photo-item="${esc(itemId)}"` : 'id="editor-photo"';
   return `<button type="button" class="photo-button${photo ? ' has-photo' : ''}" ${target} aria-haspopup="dialog" aria-label="${action} ${esc(name)}">${icon(photo ? 'photo' : 'camera')}${label}</button>`;
 }
@@ -29,20 +30,20 @@ export function createPhotoDialog() {
     const { original, draft, pending, editing, onRemove } = session;
     const image = draft ?? original;
     const saving = pending === 'saving';
-    byId('photo-state').textContent = draft ? 'NÁHĽAD FOTKY' : 'FOTKA NÁRADIA';
-    byId('photo-take-label').textContent = draft ? 'Odfotiť znova' : original ? 'Odfotiť novú' : 'Odfotiť';
-    save.textContent = editing ? 'Použiť fotku' : 'Uložiť fotku';
+    byId('photo-state').textContent = draft ? t('photoPreview') : t('photoTitle');
+    byId('photo-take-label').textContent = draft ? t('retake') : original ? t('replacePhoto') : t('takePhoto');
+    save.textContent = editing ? t('usePhoto') : t('savePhoto');
     save.hidden = !draft;
     remove.hidden = !original || !!draft || !onRemove;
     take.disabled = save.disabled = remove.disabled = !!pending;
     byId('photo-close').disabled = byId('photo-cancel').disabled = saving;
-    byId('photo-cancel').textContent = original && !draft ? 'Zavrieť' : 'Zrušiť';
+    byId('photo-cancel').textContent = original && !draft ? t('close') : t('cancel');
     byId('photo-placeholder').hidden = !!image;
     preview.hidden = !image;
-    const hint = editing ? 'Fotka sa uloží spolu s náradím.' :
-      original ? 'Pôvodnú fotku nahradíš až po uložení novej.' : 'Skontroluj záber pred uložením.';
-    byId('photo-caption').textContent = saving ? 'Ukladám fotku…' : pending ? 'Pripravujem fotku…' :
-      draft ? hint : image ? '' : 'Odfotografuj náradie. Ak sa fotoaparát neotvorí, vyber obrázok zo zariadenia.';
+    const hint = editing ? t('photoOnSave') :
+      original ? t('replaceHint') : t('reviewHint');
+    byId('photo-caption').textContent = saving ? t('savingPhoto') : pending ? t('processingPhoto') :
+      draft ? hint : image ? '' : t('captureHint');
     if (image && !url) {
       url = URL.createObjectURL(image);
       preview.src = url;
@@ -88,7 +89,7 @@ export function createPhotoDialog() {
       clearPreview();
       current.draft = photo;
     } catch {
-      if (current === session) showError('Fotku sa nepodarilo spracovať. Skús nový záber alebo obrázok JPEG či PNG.');
+      if (current === session) showError(t('photoError'));
     } finally {
       current.pending = null;
       if (current === session) render();
@@ -106,7 +107,7 @@ export function createPhotoDialog() {
       close();
     } catch (reason) {
       session.pending = null;
-      showError(reason.message || 'Zmenu sa nepodarilo uložiť. Skús to znova.');
+      showError(reason.message || t('saveError'));
       render();
     }
   }
@@ -117,7 +118,7 @@ export function createPhotoDialog() {
     open({ name, original, editing = false, onSave, onRemove }) {
       session = { original, editing, onSave, onRemove, draft: null, pending: null };
       byId('photo-title').textContent = name;
-      preview.alt = `Fotka náradia – ${name}`;
+      preview.alt = `${t('photoAlt')} – ${name}`;
       error.hidden = true;
       render();
       dialog.showModal();

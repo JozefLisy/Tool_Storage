@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { byId, esc, icon } from './ui.js';
 
 // Offsets come from the search worker. Never evaluate a user's regex on the UI thread.
@@ -14,13 +15,14 @@ export function markedText(text, hit, field = 0, excerpt = false) {
 function resultButton(hit, index, hall) {
   const item = hit.hallId && hall.items.find(value => value.id === hit.id);
   const title = item
-    ? `${esc(hall.name)} → <strong>${markedText(item.sk, hit)}</strong>`
-    : `Hala · <strong>${markedText(hall.name, hit)}</strong>`;
+    ? `${esc(hall.name)} → <strong>${item.de.trim() ? markedText(item.de, hit) : markedText(item.sk, hit, 1)}</strong>`
+    : `${t('hall')} · <strong>${markedText(hall.name, hit)}</strong>`;
   let detail = '';
   if (item) {
-    if (hit.field === 2) detail = 'Poznámka · ' + markedText(item.notes, hit, 2, true);
-    else if (hit.field === 1) detail = 'DE · ' + markedText(item.de, hit, 1);
-    else detail = esc([item.de, item.notes.slice(0, 68)].filter(Boolean).join(' · '));
+    if (hit.field === 2) detail = t('note') + ' · ' + markedText(item.notes, hit, 2, true);
+    else if (hit.field === 3) detail = t('barcode') + ' · ' + markedText(item.barcode, hit, 3);
+    else if (hit.field === 1 && item.de.trim()) detail = 'SK · ' + markedText(item.sk, hit, 1);
+    else detail = esc([item.de.trim() && item.sk, item.notes.slice(0, 68)].filter(Boolean).join(' · '));
   }
   return `<button type="button" class="search-result" data-result="${index}">
     ${icon(item ? 'box' : 'map')}
@@ -45,6 +47,6 @@ export function renderHitList(halls, hits, start = 0) {
   const next = start + page.length;
   list.querySelector('[data-more]')?.remove();
   list.insertAdjacentHTML('beforeend', html + (next < hits.length
-    ? `<button type="button" class="text-button" data-more="${next}">Ďalšie výsledky (${hits.length - next})</button>` : ''));
+    ? `<button type="button" class="text-button" data-more="${next}">${t('moreResults')} (${hits.length - next})</button>` : ''));
   if (start) list.querySelector(`[data-result="${start}"]`).focus({ preventScroll: true });
 }

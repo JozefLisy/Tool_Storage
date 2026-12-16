@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 // Arbitrary expressions run off the UI thread and can be terminated if they take too long.
 export function createSearch(onResult) {
   let worker = null;
@@ -28,11 +30,13 @@ export function createSearch(onResult) {
       };
       try {
         worker = new Worker(new URL('./search-worker.js', import.meta.url), { type: 'module' });
-        worker.onmessage = event => finish(event.data);
-        worker.onerror = event => { event.preventDefault(); finish({ error: 'Vyhľadávanie sa nepodarilo spustiť. Skús obnoviť aplikáciu.' }); };
-        deadline = setTimeout(() => finish({ error: 'Výraz trvá príliš dlho. Zjednoduš ho a skús znova.' }), 700);
+        worker.onmessage = ({ data }) => finish(data.error
+          ? { error: t(data.error === 'invalidRegex' || data.error === 'queryTooLong' ? data.error : 'searchFailed') }
+          : data);
+        worker.onerror = event => { event.preventDefault(); finish({ error: t('searchFailed') }); };
+        deadline = setTimeout(() => finish({ error: t('searchTimeout') }), 700);
         worker.postMessage({ records, query, regex });
-      } catch { finish({ error: 'Tento prehliadač nedokázal spustiť vyhľadávanie.' }); }
+      } catch { finish({ error: t('searchUnsupported') }); }
     }, 140);
   }
   return { search, cancel };
